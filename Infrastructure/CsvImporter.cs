@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 namespace MvsAnalyzer;
 
 // Metadata belongs to this capture, not to the next call of a shared importer.
@@ -38,6 +39,10 @@ internal static class CsvImporter
         var rows = Parse(text, profile?.Delimiter ?? char.MinValue, cancellationToken);
         if (rows.Count < 2) throw new InvalidDataException("The file does not contain data rows.");
         string[] h = rows[0].Select(x => x.Trim()).ToArray();
+        var seenHeaders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string column in h)
+            if (column.Length > 0 && !seenHeaders.Add(column))
+                throw new InvalidDataException($"Duplicate CSV column header: {column}.");
         int entity = Find(h, profile, "entity", "entity", "entity_id", "device", "device_id", "machine", "asset", "item", "sample", "object", "participant", "participant_id", "subject", "subject_id", "id");
         int value = Find(h, profile, "value", "value", "measurement", "reading", "result", "signal", "rt_ms", "rt", "reaction_time", "response_time");
         int group = Find(h, profile, "group", "group", "condition", "class", "category", "variant", "model", "arm");
@@ -80,13 +85,40 @@ internal static class CsvImporter
     }
     private static int Match(string[] h,string[] names){foreach(string n in names)for(int i=0;i<h.Length;i++)if(string.Equals(h[i].Trim(),n.Trim(),StringComparison.OrdinalIgnoreCase))return i;return-1;}
     private static readonly char[] NumericNoise={(char)32,(char)0x00A0,(char)0x202F,(char)0x2007,(char)0x2009,(char)0x00AD,(char)0x2066,(char)0x2067,(char)0x2068,(char)0x2069};
+    private static readonly Regex DotThousandsWithComma = new(@"^[+-]?\d{1,3}(\.\d{3})+,\d*([eE][+-]?\d+)?$", RegexOptions.CultureInvariant);
+    private static readonly Regex CommaThousandsWithDot = new(@"^[+-]?\d{1,3}(,\d{3})+\.\d*([eE][+-]?\d+)?$", RegexOptions.CultureInvariant);
+    private static readonly Regex AmbiguousCommaThousands = new(@"^[+-]?\d{1,3}(,\d{3})+$", RegexOptions.CultureInvariant);
     internal static bool TryDouble(string v,bool decimalComma,out double n)
     {
         // Spreadsheets export thin, narrow and non breaking spaces as digit group separators,
         // and some locales export a real Unicode minus sign instead of an ASCII hyphen.
         v=new string(v.Trim().Where(c=>Array.IndexOf(NumericNoise,c)<0).ToArray()).Replace((char)0x2212,(char)45);
-        // "1.234,56" is a thousands dot plus a decimal comma; "1234,56" is only a decimal comma.
-        v=decimalComma?v.Replace(".","").Replace((char)44,(char)46):v.Replace((char)44,(char)46);
+        bool hasComma = v.Contains(','), hasDot = v.Contains('.');
+        if (decimalComma)
+        {
+            if (hasDot && hasComma)
+            {
+                if (!DotThousandsWithComma.IsMatch(v)) { n = double.NaN; return false; }
+                v = v.Replace(".", "").Replace(',', '.');
+            }
+            else if (hasComma)
+            {
+                v = v.Replace(',', '.');
+            }
+        }
+        else
+        {
+            if (hasComma && hasDot)
+            {
+                if (!CommaThousandsWithDot.IsMatch(v)) { n = double.NaN; return false; }
+                v = v.Replace(",", "");
+            }
+            else if (hasComma)
+            {
+                if (AmbiguousCommaThousands.IsMatch(v)) { n = double.NaN; return false; }
+                v = v.Replace(',', '.');
+            }
+        }
         return double.TryParse(v,NumberStyles.Float,CultureInfo.InvariantCulture,out n)&&double.IsFinite(n);
     }
     /// <summary>How the last imported file was decoded. Shown in the UI so a wrong guess is visible.</summary>

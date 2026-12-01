@@ -13,7 +13,7 @@ internal sealed class BenchmarkOptions
     public string RealDataFolder { get; set; } = "";
 
     private static string Folder => Path.Combine(
-        ApplicationDataPaths.GetLocalApplicationData(), "MVS_Analyzer");
+        ApplicationDataPaths.RequireLocalApplicationData(), "MVS_Analyzer");
 
     private static string FilePath => Path.Combine(Folder, "benchmark.txt");
 

@@ -1,12 +1,22 @@
-# MVS-analyzer — Аудит багов (`v1.5.0`, коммит `fe946bf`)
+# MVS-analyzer — Аудит и статус исправления багов (`v1.5.0`, ветка `fix/bug-audit-v1.5.0`)
 
-> **Дата аудита:** 2026-12-01  
-> **Проверенный коммит:** `fe946bf` (`main`, `v1.5.0`)  
-> **Назначение документа:** зафиксировать только реально подтверждённые баги (воспроизведённые в CI, в тестах на Windows или подтверждённые напрямую по исходному коду) для последующего пошагового исправления с ИИ-агентом. Код в рамках этого аудита не изменялся.
+> **Дата аудита и фиксов:** 2026-12-01  
+> **Базовый коммит:** `fe946bf` (`main`, `v1.5.0`)  
+> **Расположение документа:** перенесён из корня в `docs/BUG_AUDIT.md`, так как `tools/test_root_layout.py` проверяет строгий список из 15 корневых файлов репозитория.
 
 ---
 
-## Сводка
+## Статус исправлений (Stage 50)
+
+| Статус | Баги | Комментарий |
+|---|---|---|
+| **Исправлено полностью (17)** | `BUG-01`, `BUG-02`, `BUG-03`, `BUG-04`, `BUG-06`, `BUG-07`, `BUG-08`, `BUG-10`, `BUG-11`, `BUG-12`, `BUG-13`, `BUG-14`, `BUG-21`, `BUG-22`, `BUG-23`, `BUG-24`, `BUG-25` | Оба активных P0-блокера CI, все баги `Benchmark/`, `Infrastructure/`, `MvsAnalyzer.Cli/`, `Core/MelsmAnalysis.cs`, `.github/workflows/release.yml`, Python SDK/workflow, Colab, `change_guard.py`, `migrate_root_layout.py` и тестовых обвязок. Пересобраны `notebooks/MVS_Colab*.ipynb`, `Assets/colab-cli-source.zip` и оформлен манифест `validation/source-pin-revisions-v6.json`. |
+| **Исправлено частично (3)** | `BUG-09` (все, кроме `Core/Models.cs`), `BUG-16` (`Core/MelsmAnalysis.cs` передаёт нештрафованный `RawObjective`), `BUG-20` (`Benchmark/BenchmarkMath.cs`) | Оставшиеся части находятся в замороженных `Core/*.cs` (см. ниже). |
+| **Отложено: заблокировано замороженными историческими протоколами (5)** | `BUG-05` (`Core/AnalysisEngine.cs`), `BUG-15` (`Core/NumericalMethods.cs`), `BUG-17` (`Core/MetricRegistry.cs`), `BUG-18` (`Core/CalibrationRecommendations.cs`), `BUG-19` (`Core/VarianceAnalysis.cs`) + замороженные части `BUG-09`/`BUG-16`/`BUG-20` (`Core/Models.cs`, `Core/NumericalMethods.cs`, `Core/ScientificInfrastructure.cs`) | Эти 6 файлов `Core/*.cs` криптографически привязаны к неизменяемым историческим протоколам (`validation/benchmark-suite-v1.json`, `validation/prospective-ademp-v1.json`, `validation/candidate_set_stability.py`, `docs/ROUND49_VARIANCE_BOOTSTRAP_PROTOCOL.md`). Их изменение требует отдельного научного раунда с переверсионированием протоколов (`v1.6` / Round 54+), иначе падают `benchmark_suite.py` и `test_prospective_ademp.py`. |
+
+---
+
+## Сводка исходного аудита
 
 | Приоритет | Кол-во | Что входит |
 |---|---:|---|

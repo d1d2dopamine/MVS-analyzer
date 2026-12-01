@@ -146,11 +146,11 @@ internal static class PluginAssets
             string value = pair.Value.Trim();
             switch (pair.Key.ToLowerInvariant())
             {
-                case "minvalue": if (int.TryParse(value, out int minValue)) { settings.MinValue = minValue; applied++; } break;
-                case "maxvalue": if (int.TryParse(value, out int maxValue)) { settings.MaxValue = maxValue; applied++; } break;
-                case "minmeasurements": if (int.TryParse(value, out int measurements)) { settings.MinMeasurements = Math.Clamp(measurements, 2, 100000); applied++; } break;
-                case "calibrationseed": if (int.TryParse(value, out int seed)) { settings.CalibrationSeed = seed; applied++; } break;
-                case "customrepetitions": if (int.TryParse(value, out int repetitions)) { settings.CustomRepetitions = Math.Clamp(repetitions, 100, 200000); applied++; } break;
+                case "minvalue": if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int minValue)) { settings.MinValue = minValue; applied++; } break;
+                case "maxvalue": if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int maxValue)) { settings.MaxValue = maxValue; applied++; } break;
+                case "minmeasurements": if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int measurements)) { settings.MinMeasurements = Math.Clamp(measurements, 2, 100000); applied++; } break;
+                case "calibrationseed": if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int seed)) { settings.CalibrationSeed = seed; applied++; } break;
+                case "customrepetitions": if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int repetitions)) { settings.CustomRepetitions = Math.Clamp(repetitions, 100, 200000); applied++; } break;
                 case "calibrationeffect": if (Dbl(value, out double effect)) { settings.CalibrationEffect = effect; applied++; } break;
                 case "outlierrate": if (Dbl(value, out double outlier)) { settings.OutlierRate = Math.Clamp(outlier, 0, .25); applied++; } break;
                 case "missingrate": if (Dbl(value, out double missing)) { settings.MissingRate = Math.Clamp(missing, 0, .50); applied++; } break;

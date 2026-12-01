@@ -136,9 +136,11 @@ jobs:
           tag="$RELEASE_TAG"
           cli="MVS_Analyzer_${tag}_linux-x64-cli"
           python tools/package_release_bundle.py --root . --cli publish/linux/mvs --out "staging/$cli"
-          (cd staging && zip -qr "../$cli.zip" "$cli")
-          git archive --format=zip --prefix="MVS-Analyzer-$tag/" HEAD -o "MVS_Analyzer_${tag}_source.zip"
-          sha256sum "MVS_Analyzer_${tag}_linux-x64-cli.zip" "MVS_Analyzer_${tag}_source.zip" publish/python/*.whl > SHA256SUMS.txt
+          mkdir -p release-assets
+          (cd staging && zip -qr "../release-assets/$cli.zip" "$cli")
+          git archive --format=zip --prefix="MVS-Analyzer-$tag/" HEAD -o "release-assets/MVS_Analyzer_${tag}_source.zip"
+          cp publish/python/*.whl release-assets/
+          (cd release-assets && sha256sum "MVS_Analyzer_${tag}_linux-x64-cli.zip" "MVS_Analyzer_${tag}_source.zip" *.whl > SHA256SUMS.txt)
 
       - name: Create draft release for the requested tag
         uses: softprops/action-gh-release@v2
@@ -148,7 +150,7 @@ jobs:
           draft: true
           body_path: .github/RELEASE_NOTES.md
           files: |
-            MVS_Analyzer_*_linux-x64-cli.zip
-            MVS_Analyzer_*_source.zip
-            SHA256SUMS.txt
-            publish/python/*.whl
+            release-assets/MVS_Analyzer_*_linux-x64-cli.zip
+            release-assets/MVS_Analyzer_*_source.zip
+            release-assets/SHA256SUMS.txt
+            release-assets/*.whl

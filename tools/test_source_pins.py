@@ -29,12 +29,14 @@ class SourcePinTests(unittest.TestCase):
         self.prior_only = 'Core/PriorOnly.cs'
         self.round38_only = 'Core/Round38Only.cs'
         self.round42_only = 'Core/Round42Only.cs'
+        self.round50_only = 'Core/Round50Only.cs'
         self.original = {'note': 'Historical immutable anchors', 'sha256': {
             self.name: digest(b'original'), self.other: digest(b'untouched'),
             self.v2_only: digest(b'v2-only-original'),
             self.prior_only: digest(b'prior-only-original'),
             self.round38_only: digest(b'round38-only-original'),
-            self.round42_only: digest(b'round42-only-original')}}
+            self.round42_only: digest(b'round42-only-original'),
+            self.round50_only: digest(b'round50-only-original')}}
         self.previous = {'note': 'Older explicit review', 'sha256': {self.name: {
             'originalSha256': digest(b'original'), 'sha256': digest(b'previous')}}}
         self.previous['sha256'][self.prior_only] = {
@@ -83,6 +85,16 @@ class SourcePinTests(unittest.TestCase):
                       sha256=digest(b'round42-only-current'))
         record['review']['stages'] = [42]
         self.round42['revisions'][self.round42_only] = record
+        self.round50 = copy.deepcopy(self.round42)
+        self.round50.update(schema='mvs-source-pin-revisions/v6', stage=50,
+                            note='Synthetic Stage50 review, not scientific proof.')
+        record50 = self.round50['revisions'].pop(self.round42_only)
+        record50.update(originalSha256=digest(b'round50-only-original'),
+                        previousSha256=digest(b'round50-only-original'),
+                        sha256=digest(b'round50-only-current'))
+        record50['review']['stages'] = [50]
+        self.round50['revisions'][self.round50_only] = record50
+        (self.root/self.round50_only).write_bytes(b'round50-only-current')
         (self.root/self.round42_only).write_bytes(b'round42-only-current')
         (self.root/self.prior_only).write_bytes(b'prior-only-current')
         (self.root/self.round38_only).write_bytes(b'round38-only-current')
@@ -109,6 +121,8 @@ class SourcePinTests(unittest.TestCase):
         self.write('source-pin-revisions-v4.json', self.round38)
         self.round42['previousReviewedManifestSha256'] = digest((self.root/'validation/source-pin-revisions-v4.json').read_bytes())
         self.write('source-pin-revisions-v5.json', self.round42)
+        self.round50['previousReviewedManifestSha256'] = digest((self.root/'validation/source-pin-revisions-v5.json').read_bytes())
+        self.write('source-pin-revisions-v6.json', self.round50)
 
     def resolve(self, name=None):
         name = name or self.name
@@ -871,6 +885,7 @@ class RepositoryPinTests(unittest.TestCase):
             'source-pin-revisions-v2.json': '2ace7d73f042dff2b3f0bca5d206c7e0f22d70e54fce41588ccb622c94eb0923',
             'source-pin-revisions-v3.json': 'b576b1cf0097da8ecbce5fc1f4e25317d459f8f58c0632ebe7f2b03c3f6262c1',
             'source-pin-revisions-v4.json': 'badcf959206502ccd3f29435ef985ba42ce7ed169c2570066732b8dee17e1011',
+            'source-pin-revisions-v5.json': 'fe9420361851ba81a6372d5792e0cae3fa9137a9f92e64cf537b36201848cdd8',
         }
         for name, sha in expected.items():
             with self.subTest(manifest=name):
@@ -893,7 +908,7 @@ class RepositoryPinTests(unittest.TestCase):
                           if item['review']['completeness'] == 'reviewed-current-with-historical-gap'}, gaps)
 
     def test_all_review_evidence_paths_exist(self):
-        for manifest in ('source-pin-revisions-v2.json','source-pin-revisions-v3.json','source-pin-revisions-v4.json', 'source-pin-revisions-v5.json'):
+        for manifest in ('source-pin-revisions-v2.json','source-pin-revisions-v3.json','source-pin-revisions-v4.json', 'source-pin-revisions-v5.json', 'source-pin-revisions-v6.json'):
             _,reviewed=pins._read(manifest)
             for name,record in reviewed['revisions'].items():
                 for evidence in record['review']['evidence']:
@@ -993,8 +1008,36 @@ class RepositoryPinTests(unittest.TestCase):
                 self.assertEqual(record['review']['stages'],[42])
                 self.assertEqual(set(record['review']['evidence']),
                                  {'docs/ROUND42_KENDALL_CORRECTION_RU.md','validation/round42-results.json'})
+        round42 = dict(effective)
+        for name, record in v5['revisions'].items(): round42[name] = record['sha256']
+        self.assertEqual({name for name in effective if effective[name] != round42[name]}, changed)
+
+    def test_stage50_scope_effective_prior_hashes_and_completeness_are_explicit(self):
+        _,original=pins._read('ui-patch-baseline.json')
+        _,previous=pins._read('checkpoint-source-baseline.json')
+        effective=dict(original['sha256'])
+        historical_reviews={}
+        for name,record in previous['sha256'].items(): effective[name]=record['sha256']
+        for manifest in ('source-pin-revisions-v2.json','source-pin-revisions-v3.json',
+                         'source-pin-revisions-v4.json','source-pin-revisions-v5.json'):
+            raw,layer=pins._read(manifest)
+            for name,record in layer['revisions'].items():
+                effective[name]=record['sha256']
+                historical_reviews[name]=record['review']['completeness']
+        _,v6=pins._read('source-pin-revisions-v6.json')
+        self.assertEqual(v6['stage'],50)
+        self.assertEqual(v6['previousReviewedManifestSha256'],digest(raw))
+        for name,record in v6['revisions'].items():
+            with self.subTest(source=name):
+                self.assertEqual(record['originalSha256'],original['sha256'][name])
+                self.assertEqual(record['previousSha256'],effective[name])
+                self.assertEqual(record['review']['completeness'],
+                                 historical_reviews.get(name,'complete-retained-chain'))
+                self.assertEqual(record['review']['transitionCompleteness'],'complete-reviewed-transition')
+                self.assertEqual(record['review']['stages'],[50])
+                self.assertEqual(set(record['review']['evidence']),{'docs/BUG_AUDIT.md'})
         anchors,current=pins._contract()
-        self.assertEqual({name for name in anchors if effective[name]!=current[name]},changed)
+        self.assertEqual({name for name in anchors if effective[name]!=current[name]},set(v6['revisions']))
 
 
 if __name__=='__main__':

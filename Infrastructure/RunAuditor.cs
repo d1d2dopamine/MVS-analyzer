@@ -146,19 +146,24 @@ internal static class RunAuditor
         string expected = "genesis";
         for (int i = 0; i < lines.Length; i++)
         {
-            JsonElement root;
-            try { root = JsonDocument.Parse(lines[i]).RootElement; }
+            JsonDocument? document = null;
+            try { document = JsonDocument.Parse(lines[i]); }
             catch
             {
+                document?.Dispose();
                 findings.Add(new AuditFinding(Fail, "JOURNAL_UNREADABLE", $"Journal line {i + 1} is not valid JSON.", $"Строка журнала {i + 1} повреждена."));
                 return entries;
             }
-            string previous = Text(root, "previous");
-            if (previous != expected)
-                findings.Add(new AuditFinding(Fail, "JOURNAL_BROKEN", $"Journal chain breaks at line {i + 1}: an earlier run was deleted or edited.", $"Цепочка журнала обрывается на строке {i + 1}: более ранний прогон удалён или изменён."));
-            expected = HashText(lines[i]);
-            entries.Add(new JournalEntry(Text(root, "runId"), Text(root, "folder"), Text(root, "datasetHash"), Text(root, "candidateSet"),
-                Number(root, "seed"), Number(root, "effect"), Text(root, "scenario"), Number(root, "alpha")));
+            using (document)
+            {
+                JsonElement root = document.RootElement;
+                string previous = Text(root, "previous");
+                if (previous != expected)
+                    findings.Add(new AuditFinding(Fail, "JOURNAL_BROKEN", $"Journal chain breaks at line {i + 1}: an earlier run was deleted or edited.", $"Цепочка журнала обрывается на строке {i + 1}: более ранний прогон удалён или изменён."));
+                expected = HashText(lines[i]);
+                entries.Add(new JournalEntry(Text(root, "runId"), Text(root, "folder"), Text(root, "datasetHash"), Text(root, "candidateSet"),
+                    Number(root, "seed"), Number(root, "effect"), Text(root, "scenario"), Number(root, "alpha")));
+            }
         }
         return entries;
     }

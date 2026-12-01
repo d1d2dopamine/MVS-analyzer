@@ -6,6 +6,8 @@ import argparse
 import os
 from pathlib import Path
 import re
+import signal
+import subprocess
 import sys
 
 sys.dont_write_bytecode = True
@@ -122,6 +124,41 @@ def provenance(args):
             require(key not in fields or fields[key] == expected, f"incoming provenance {key} mismatch: {path}")
 
 
+def run_timed(args):
+    positive(args.seconds, "MVS_BENCH_CHUNK_SECONDS")
+    positive(args.kill_after, "kill-after")
+    command = list(args.cmd)
+    if command and command[0] == "--":
+        command = command[1:]
+    require(bool(command), "missing command to supervise")
+    timeout_seconds = int(args.seconds)
+    kill_after = int(args.kill_after)
+    process = subprocess.Popen(command, start_new_session=(os.name != "nt"))
+    try:
+        rc = process.wait(timeout=timeout_seconds)
+        return (128 + (-rc)) if rc < 0 else rc
+    except subprocess.TimeoutExpired:
+        if os.name == "nt":
+            process.terminate()
+        else:
+            try:
+                os.killpg(process.pid, signal.SIGINT)
+            except ProcessLookupError:
+                pass
+        try:
+            process.wait(timeout=kill_after)
+        except subprocess.TimeoutExpired:
+            if os.name == "nt":
+                process.kill()
+            else:
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+            process.wait()
+        return 124
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -133,12 +170,18 @@ def main():
     prior.add_argument("--commit", required=True)
     result = commands.add_parser("result")
     result.add_argument("root", type=Path)
+    timed = commands.add_parser("run-timed")
+    timed.add_argument("--seconds", required=True)
+    timed.add_argument("--kill-after", required=True)
+    timed.add_argument("cmd", nargs=argparse.REMAINDER)
     args = parser.parse_args()
     try:
         if args.command == "preflight":
             preflight(args)
         elif args.command == "provenance":
             provenance(args)
+        elif args.command == "run-timed":
+            return run_timed(args)
         else:
             root = canonical(str(args.root))
             require(root.is_dir(), f"result directory does not exist: {root}")

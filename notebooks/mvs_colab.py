@@ -59,7 +59,7 @@ def safe_extract(archive, destination, max_bytes=256 * 1024 * 1024):
             raise ValueError("Too many files in archive")
         for item in z.infolist():
             relative = Path(item.filename)
-            if "\\" in item.filename or ":" in item.filename or relative.is_absolute() or ".." in relative.parts:
+            if "\\" in item.filename or ":" in item.filename or item.filename.startswith("/") or bool(relative.anchor) or relative.is_absolute() or ".." in relative.parts:
                 raise ValueError("Unsafe archive member")
             if (item.external_attr >> 16) & 0o170000 == 0o120000:
                 raise ValueError("Archive symlinks are not allowed")
@@ -865,6 +865,18 @@ class Workspace:
     def stop_process(process):
         if process.poll() is not None:
             return
+        if os.name == "nt":
+            for action, wait in ((process.terminate, 3), (process.kill, 2)):
+                try:
+                    action()
+                except ProcessLookupError:
+                    return
+                try:
+                    process.wait(timeout=wait)
+                    return
+                except subprocess.TimeoutExpired:
+                    continue
+            raise RuntimeError("The child process did not stop; interrupt the Colab runtime.")
         for sig, wait in ((signal.SIGINT, 3), (signal.SIGTERM, 2), (signal.SIGKILL, 2)):
             try:
                 os.killpg(process.pid, sig)
@@ -883,7 +895,7 @@ class Workspace:
         if not self.connection or "portable-backup-v1" not in getattr(self, "peer_capabilities", set()):
             print("WARNING: no desktop backup mirror. Files in /content disappear if Colab deletes the runtime. / Нет копии на компьютере: при удалении среды локальные файлы Colab пропадут.")
         process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                                   encoding="utf-8", errors="replace", start_new_session=True,
+                                   encoding="utf-8", errors="replace", start_new_session=(os.name != "nt"),
                                    env=backup_process_environment(self.dotnet, ci(self.plan, "Key")))
         output_queue = queue.Queue()
         def read_lines():
@@ -1150,6 +1162,24 @@ class Workspace:
 
     @contextlib.contextmanager
     def phase_lock(self):
+        if os.name == "nt":
+            import msvcrt
+            with open(self.folder / ".run.lock", "a+b") as lock:
+                lock.seek(0, os.SEEK_END)
+                if lock.tell() == 0:
+                    lock.write(b"\0")
+                    lock.flush()
+                lock.seek(0)
+                try:
+                    msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+                except OSError:
+                    raise RuntimeError("This MVS job is already running; a second copy was not started.")
+                try:
+                    yield
+                finally:
+                    lock.seek(0)
+                    msvcrt.locking(lock.fileno(), msvcrt.LK_UNLCK, 1)
+            return
         import fcntl
         with open(self.folder / ".run.lock", "a+") as lock:
             try:

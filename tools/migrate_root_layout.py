@@ -230,7 +230,9 @@ def _check_components(root: Path, relative: str, *, missing: bool = False) -> bo
     return True
 
 
-def _identity(info: os.stat_result) -> tuple[int, int, int, int, int]:
+def _identity(info: os.stat_result) -> tuple[int, int, int, int] | tuple[int, int, int, int, int]:
+    if os.name == "nt":
+        return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns
     return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
 
 

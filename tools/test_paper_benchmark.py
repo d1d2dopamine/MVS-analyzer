@@ -142,21 +142,29 @@ class PaperBenchmarkTests(unittest.TestCase):
             stream.write("tampered\n")
         self.bad("checksum mismatch")
 
+    def make_symlink(self, link, target, *, target_is_directory=False):
+        try:
+            link.symlink_to(target, target_is_directory=target_is_directory)
+        except OSError as exc:
+            if getattr(exc, "winerror", None) == 1314:
+                self.skipTest("Symlink creation requires elevated privileges or Developer Mode on Windows")
+            raise
+
     def test_symlink_file_and_directory_are_rejected(self):
         target = self.root / "outside"
         target.write_text("external")
         path = self.folder / "benchmark_report.md"
         path.unlink()
-        path.symlink_to(target)
+        self.make_symlink(path, target)
         self.bad("symlink")
         path.unlink()
-        (self.folder / "linked").symlink_to(self.root, target_is_directory=True)
+        self.make_symlink(self.folder / "linked", self.root, target_is_directory=True)
         (self.folder / "SHA256SUMS.txt").write_text("0" * 64 + "  linked/outside\n")
         self.bad("symlink")
 
     def test_symlink_root_is_rejected(self):
         alias = self.root / "alias"
-        alias.symlink_to(self.folder, target_is_directory=True)
+        self.make_symlink(alias, self.folder, target_is_directory=True)
         with self.assertRaisesRegex(ValueError, "real directory"):
             verifier.validate(alias)
 

@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import stat
+import sys
 import tempfile
 import textwrap
 import unittest
@@ -78,12 +79,23 @@ emit()
 
 
 class ApiTests(unittest.TestCase):
+    def _make_fake_cli(self, root: Path, name: str, source: str) -> Path:
+        if os.name == "nt":
+            script = root / f"{name}.py"
+            script.write_text(source, encoding="utf-8")
+            wrapper = root / f"{name}.cmd"
+            wrapper.write_text(f'@"{sys.executable}" "{script}" %*\r\n', encoding="utf-8")
+            return wrapper
+        cli = root / name
+        cli.write_text(source, encoding="utf-8")
+        cli.chmod(cli.stat().st_mode | stat.S_IEXEC)
+        return cli
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
         root = Path(self.temp.name)
-        self.cli = root / "mvs-fake"
-        self.cli.write_text(FAKE_CLI, encoding="utf-8")
-        self.cli.chmod(self.cli.stat().st_mode | stat.S_IEXEC)
+        self.cli = self._make_fake_cli(root, "mvs-fake", FAKE_CLI)
         self.data = root / "data.csv"
         self.data.write_text("entity,group,value\na,A,1\n", encoding="utf-8")
         self.engine = Engine(self.cli)
@@ -109,9 +121,11 @@ class ApiTests(unittest.TestCase):
             self.engine.variance(self.data, output=Path(self.temp.name)/"variance2", allow_diagnostic=False)
 
     def test_incompatible_machine_schema_is_rejected(self):
-        bad = Path(self.temp.name) / "mvs-bad-schema"
-        bad.write_text(FAKE_CLI.replace("mvs-cli-result/v1", "mvs-cli-result/v99"), encoding="utf-8")
-        bad.chmod(bad.stat().st_mode | stat.S_IEXEC)
+        bad = self._make_fake_cli(
+            Path(self.temp.name),
+            "mvs-bad-schema",
+            FAKE_CLI.replace("mvs-cli-result/v1", "mvs-cli-result/v99"),
+        )
         with self.assertRaises(EngineCompatibilityError):
             Engine(bad)
 

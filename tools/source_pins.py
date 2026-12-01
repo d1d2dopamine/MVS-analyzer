@@ -207,7 +207,7 @@ def _contract():
                      'Missing Round38 review ' + field + ': ' + name)
         expected[name] = revision['sha256']
     # Round42 is mandatory and binds the exact byte-preserved v4 review.
-    _, round42 = _read('source-pin-revisions-v5.json')
+    round42_raw, round42 = _read('source-pin-revisions-v5.json')
     _require(set(round42) == {'schema', 'stage', 'note',
                               'previousReviewedManifestSha256', 'revisions'},
              'Unexpected Round42 manifest fields')
@@ -263,6 +263,63 @@ def _contract():
         for field in ('reason', 'limitation'):
             _require(type(review[field]) is str and bool(review[field].strip()),
                      'Missing Round42 review ' + field + ': ' + name)
+        expected[name] = revision['sha256']
+    # Stage 50 bug-audit fixes are mandatory and bind the exact byte-preserved v5 review.
+    _, round50 = _read('source-pin-revisions-v6.json')
+    _require(set(round50) == {'schema', 'stage', 'note',
+                              'previousReviewedManifestSha256', 'revisions'},
+             'Unexpected Stage50 manifest fields')
+    _require(round50['schema'] == 'mvs-source-pin-revisions/v6' and
+             type(round50['stage']) is int and round50['stage'] == 50,
+             'Unsupported Stage50 manifest version')
+    _require(type(round50['note']) is str and bool(round50['note'].strip()),
+             'Missing Stage50 review scope')
+    _hash(round50['previousReviewedManifestSha256'], 'previousReviewedManifestSha256')
+    _require(round50['previousReviewedManifestSha256'] == hashlib.sha256(round42_raw).hexdigest(),
+             'Reviewed v5 manifest bytes changed')
+    round50_updates = round50['revisions']
+    _require(type(round50_updates) is dict and bool(round50_updates), 'Missing Stage50 revisions')
+    for name, revision in round50_updates.items():
+        _path(name)
+        _require(name in anchors and type(revision) is dict, 'Unknown Stage50 source: ' + name)
+        _require(set(revision) == {'originalSha256', 'previousSha256', 'sha256', 'review'},
+                 'Unexpected Stage50 entry fields: ' + name)
+        for field in ('originalSha256', 'previousSha256', 'sha256'):
+            _hash(revision[field], name + ' ' + field)
+        _require(revision['originalSha256'] == anchors[name], 'Stage50 original anchor mismatch: ' + name)
+        _require(revision['previousSha256'] == expected[name], 'Broken Stage50 revision chain: ' + name)
+        _require(revision['sha256'] != expected[name], 'Redundant Stage50 revision: ' + name)
+        historical_hashes = {anchors[name]}
+        if name in old:
+            historical_hashes.add(old[name]['sha256'])
+        for layer in (revisions, updates, round38_updates, round42_updates):
+            if name in layer:
+                historical_hashes.add(layer[name]['sha256'])
+        _require(revision['sha256'] not in historical_hashes,
+                 'Stage50 revision rolls back to historical source: ' + name)
+        review = revision['review']
+        _require(type(review) is dict and set(review) == {'completeness', 'transitionCompleteness',
+                                                         'stages', 'reason', 'evidence', 'limitation'},
+                 'Missing structured Stage50 review: ' + name)
+        previous_review = round42_updates.get(name, round38_updates.get(name, updates.get(name, revisions.get(name))))
+        completeness = (previous_review['review']['completeness'] if previous_review is not None
+                        else 'complete-retained-chain')
+        _require(review['completeness'] == completeness,
+                 'Stage50 historical completeness changed: ' + name)
+        _require(review['transitionCompleteness'] == 'complete-reviewed-transition',
+                 'Incomplete Stage50 transition review: ' + name)
+        _require(type(review['stages']) is list and review['stages'] == [50] and
+                 type(review['stages'][0]) is int,
+                 'Invalid Stage50 review stages: ' + name)
+        _require(type(review['evidence']) is list and bool(review['evidence']),
+                 'Missing Stage50 review evidence: ' + name)
+        for path in review['evidence']:
+            _path(path)
+        _require(len(set(review['evidence'])) == len(review['evidence']),
+                 'Duplicate Stage50 review evidence: ' + name)
+        for field in ('reason', 'limitation'):
+            _require(type(review[field]) is str and bool(review[field].strip()),
+                     'Missing Stage50 review ' + field + ': ' + name)
         expected[name] = revision['sha256']
     return anchors, expected
 

@@ -65,15 +65,24 @@ class ReleaseBundleTests(unittest.TestCase):
         self.assertFalse(self.out.exists())
         self.assertFalse(self.out.parent.exists(), "Preflight must not create output parents")
 
+    def make_symlink(self, link, target, *, target_is_directory=False):
+        try:
+            link.symlink_to(target, target_is_directory=target_is_directory)
+        except OSError as exc:
+            if getattr(exc, "winerror", None) == 1314:
+                self.skipTest("Symlink creation requires elevated privileges or Developer Mode on Windows")
+            raise
+
     def test_complete_fixture_bytes_and_cli_mode(self):
         result = self.bundle()
-        actual = {str(path.relative_to(self.out)): path.read_bytes()
+        actual = {path.relative_to(self.out).as_posix(): path.read_bytes()
                   for path in self.out.rglob("*") if path.is_file()}
         self.assertEqual(actual, {**self.fixture, "mvs": SENTINEL})
         self.assertEqual(result.files, len(self.fixture) + 1)
         self.assertEqual(result.markdown_files, 7)
         self.assertEqual(result.local_links, 7)
-        self.assertEqual(stat.S_IMODE((self.out / "mvs").stat().st_mode), 0o755)
+        if os.name == "posix":
+            self.assertEqual(stat.S_IMODE((self.out / "mvs").stat().st_mode), 0o755)
 
     def test_relocated_plugins_have_no_old_root_aliases(self):
         self.bundle()
@@ -182,12 +191,12 @@ class ReleaseBundleTests(unittest.TestCase):
 
     def test_source_leaf_symlink_rejected_even_with_in_scope_target(self):
         path = self.root / "docs/assets/alias.png"
-        path.symlink_to(self.root / "docs/assets/logo.png")
+        self.make_symlink(path, self.root / "docs/assets/logo.png")
         self.rejected("Symlink")
 
     def test_source_tree_symlink_rejected(self):
         path = self.root / "docs/external"
-        path.symlink_to(self.base, target_is_directory=True)
+        self.make_symlink(path, self.base, target_is_directory=True)
         self.rejected("Symlink")
 
     def test_selected_file_parent_symlink_rejected(self):
@@ -196,20 +205,20 @@ class ReleaseBundleTests(unittest.TestCase):
         support = self.base / "external-validation"
         support.mkdir()
         (support / "README.md").write_text("outside")
-        (self.root / "validation").symlink_to(support, target_is_directory=True)
+        self.make_symlink(self.root / "validation", support, target_is_directory=True)
         self.rejected("Symlink")
 
     def test_source_root_parent_alias_rejected(self):
         alias = self.base / "alias"
-        alias.symlink_to(self.base, target_is_directory=True)
+        self.make_symlink(alias, self.base, target_is_directory=True)
         self.rejected("Symlink", root=alias / "source")
 
     def test_cli_leaf_and_parent_aliases_rejected(self):
         leaf = self.base / "cli-alias"
-        leaf.symlink_to(self.cli)
+        self.make_symlink(leaf, self.cli)
         self.rejected("Symlink", cli=leaf)
         parent = self.base / "parent-alias"
-        parent.symlink_to(self.base, target_is_directory=True)
+        self.make_symlink(parent, self.base, target_is_directory=True)
         self.rejected("Symlink", cli=parent / self.cli.name)
 
     def test_missing_cli_and_directory_cli_rejected(self):
@@ -238,10 +247,10 @@ class ReleaseBundleTests(unittest.TestCase):
 
     def test_output_leaf_and_parent_symlinks_rejected(self):
         leaf = self.base / "dangling-output"
-        leaf.symlink_to(self.base / "missing")
+        self.make_symlink(leaf, self.base / "missing")
         self.rejected("Symlink", out=leaf)
         alias = self.base / "output-alias"
-        alias.symlink_to(self.root / "docs", target_is_directory=True)
+        self.make_symlink(alias, self.root / "docs", target_is_directory=True)
         self.rejected("Symlink", out=alias / "bundle")
         self.assertFalse((self.root / "docs/bundle").exists())
 
@@ -279,7 +288,7 @@ class ReleaseBundleTests(unittest.TestCase):
         for name in ("private", "bin", "obj", "python", "validation/unselected", "plugins/private", "plugins/sources/unselected"):
             path = self.root / name
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.symlink_to(self.base, target_is_directory=True)
+            self.make_symlink(path, self.base, target_is_directory=True)
         self.bundle()
         for name in ("private", "bin", "obj", "python", "validation/unselected", "plugins/private", "plugins/sources/unselected"):
             self.assertFalse((self.out / name).exists())

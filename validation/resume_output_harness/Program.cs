@@ -304,6 +304,7 @@ sealed class Suite
     private void BenchmarkExcluded(string dir)
     {
         object doc = api.Decode(File.ReadAllBytes(completed["calibrate"])); object request = api.Get(doc, "Request")!; api.Set(request, "Kind", "benchmark"); api.Set(request, "Benchmark", null);
+        ((IDictionary)api.Get(doc, "Units")!).Clear(); api.Set(doc, "CalculationComplete", false);
         api.Set(doc, "RequestHash", api.Call(api.CoreType("ScientificMath"), "Hash", api.SerializeBackup(request)));
         Execution e = Execute(dir, completed["calibrate"], document: doc);
         Assert(e.Error is InvalidDataException && e.Error.Message == "Missing benchmark profile." && e.Events.Count == 0, "Benchmark pre-model path acquired observers."); NoPartial(Payload(dir, e.Error));

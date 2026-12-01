@@ -125,7 +125,9 @@ internal static class RemoteJob
             ImportProfile profile = ScientificJson.Read<ImportProfile>(profilePath);
             if (profile.Id != job.Processing.ImportProfile || !ScientificJson.MatchesPortableOrLegacyHash(ScientificJson.Serialize(profile), job.Processing.ImportProfileHash))
                 throw new InvalidDataException("Remote import profile fingerprint mismatch.");
-            if (!PluginAssets.Current.ImportProfiles.Any(p => p.Id == profile.Id)) PluginAssets.Current.ImportProfiles.Add(profile);
+            int existing = PluginAssets.Current.ImportProfiles.FindIndex(p => string.Equals(p.Id, profile.Id, StringComparison.OrdinalIgnoreCase));
+            if (existing >= 0) PluginAssets.Current.ImportProfiles[existing] = profile;
+            else PluginAssets.Current.ImportProfiles.Add(profile);
         }
         return job;
     }

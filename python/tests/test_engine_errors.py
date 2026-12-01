@@ -204,7 +204,8 @@ class EngineErrorTests(unittest.TestCase):
                     run.assert_not_called()
                     self.assertIs(caught.exception.__cause__, failure)
                     self.assertIn("'version'", str(caught.exception))
-                    self.assertIn(str(self.cli), str(caught.exception))
+                    text = str(caught.exception)
+                    self.assertTrue(str(self.cli) in text or repr(str(self.cli)) in text, text)
 
     def test_launch_os_errors_keep_type_cause_and_command(self):
         engine = self.mock_engine()

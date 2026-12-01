@@ -31,6 +31,8 @@ def snapshot(root):
 
 class PaperBenchmarkRunnerTests(unittest.TestCase):
     def setUp(self):
+        if os.name == "nt" and shutil.which("bash") is None:
+            self.skipTest("bash is required to execute run_paper_benchmark_chunk.sh")
         self.temp = tempfile.TemporaryDirectory(prefix="mvs-paper-runner-")
         self.addCleanup(self.temp.cleanup)
         self.base = Path(self.temp.name)

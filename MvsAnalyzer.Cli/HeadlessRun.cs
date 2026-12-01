@@ -179,7 +179,8 @@ internal static class HeadlessRun
     {
         args.Validate(new[] { "--calibration", "--in", "--job", "--normalize", "--settings-hash", "--repetitions" });
         RemoteJobFile? job = null;
-        if (args.Value("--job") is string jobPath) job = RemoteJob.Read(jobPath);
+        if (args.Value("--job") is string jobPath)
+            job = RemoteJob.Read(Path.GetFullPath(Directory.Exists(jobPath) ? Path.Combine(jobPath, RemoteJob.JobFileName) : jobPath));
         string path = args.Require("--calibration"); if (Directory.Exists(path)) path = Path.Combine(path, CalibrationPersistence.FileName);
         CalibrationState state = CalibrationPersistence.Read(path);
         CliMachineContext.RecordOutput(Path.GetDirectoryName(Path.GetFullPath(path)));

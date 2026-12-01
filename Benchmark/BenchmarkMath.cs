@@ -86,6 +86,7 @@ internal static class BenchmarkMath
 
     public static double Quantile(double[] values, double q)
     {
+        if (!double.IsFinite(q)) return double.NaN;
         double[] clean = values.Where(double.IsFinite).ToArray();
         if (clean.Length == 0) return double.NaN;
         Array.Sort(clean);
@@ -150,14 +151,34 @@ internal static class BenchmarkStabilityMethod
         foreach (var unit in document.Units)
             if (unit.Key.StartsWith("stability/", StringComparison.Ordinal))
             {
-                var record = unit.Value.Deserialize<BenchmarkRunner.StabilityCheckpoint>(BackupSession.Json)
-                    ?? throw new InvalidDataException("Invalid benchmark stability checkpoint.");
+                if (unit.Value.ValueKind != JsonValueKind.Object)
+                    throw new InvalidDataException("Invalid benchmark stability checkpoint.");
+                BenchmarkRunner.StabilityCheckpoint record;
+                try
+                {
+                    record = unit.Value.Deserialize<BenchmarkRunner.StabilityCheckpoint>(BackupSession.Json)
+                        ?? throw new InvalidDataException("Invalid benchmark stability checkpoint.");
+                }
+                catch (JsonException ex)
+                {
+                    throw new InvalidDataException("Invalid benchmark stability checkpoint.", ex);
+                }
                 Match(marker, record.StabilityMethod);
             }
         if (document.Units.TryGetValue("result", out var result))
         {
-            var outcome = result.Deserialize<BenchmarkOutcome>(BackupSession.Json)
-                ?? throw new InvalidDataException("Invalid benchmark result checkpoint.");
+            if (result.ValueKind != JsonValueKind.Object)
+                throw new InvalidDataException("Invalid benchmark result checkpoint.");
+            BenchmarkOutcome outcome;
+            try
+            {
+                outcome = result.Deserialize<BenchmarkOutcome>(BackupSession.Json)
+                    ?? throw new InvalidDataException("Invalid benchmark result checkpoint.");
+            }
+            catch (JsonException ex)
+            {
+                throw new InvalidDataException("Invalid benchmark result checkpoint.", ex);
+            }
             Match(marker, outcome.StabilityMethod);
             ValidateOutcome(outcome);
         }

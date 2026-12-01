@@ -136,6 +136,22 @@ internal static class BenchmarkDatasets
     /// the effect under test is injected into one half. The within-entity noise, the skew and the
     /// tails stay exactly as they were measured in the laboratory.
     /// </summary>
+    public static (int EntitiesPerGroup, int Measurements) ResolvePlasmodeSize(
+        RealDataset dataset, int targetEntitiesPerGroup, int targetMeasurements, int minMeasurements)
+    {
+        int[] counts = dataset.Pool.GroupBy(x => x.Entity, StringComparer.Ordinal)
+            .Select(g => g.Count())
+            .OrderByDescending(c => c)
+            .ToArray();
+        if (counts.Length < 8)
+            return (targetEntitiesPerGroup, targetMeasurements);
+        int floor = Math.Max(2, minMeasurements);
+        int measurements = Math.Clamp(counts[7], floor, Math.Max(floor, targetMeasurements));
+        int usable = counts.Count(c => c >= measurements);
+        int entitiesPerGroup = Math.Clamp(usable / 2, 4, Math.Max(4, targetEntitiesPerGroup));
+        return (entitiesPerGroup, measurements);
+    }
+
     public static List<Observation> Plasmode(RealDataset dataset, InjectionMode mode, double effect, int entitiesPerGroup, int measurements, BenchmarkRandom random)
     {
         var byEntity = new Dictionary<string, List<double>>(StringComparer.Ordinal);
@@ -158,7 +174,10 @@ internal static class BenchmarkDatasets
             int j = random.Next(i + 1);
             (usable[i], usable[j]) = (usable[j], usable[i]);
         }
-        double commonShiftScale = Math.Abs(dataset.Pool.Average(x => x.Value));
+        double poolMean = dataset.Pool.Average(x => x.Value);
+        double poolSd = Math.Sqrt(dataset.Pool.Average(x => (x.Value - poolMean) * (x.Value - poolMean)));
+        double commonShiftScale = Math.Max(Math.Abs(poolMean), poolSd);
+        if (!double.IsFinite(commonShiftScale) || commonShiftScale <= 0) commonShiftScale = 1;
         string[] groups = { "control", "case" };
         var rows = new List<Observation>(entitiesPerGroup * 2 * measurements);
         for (int g = 0; g < groups.Length; g++)

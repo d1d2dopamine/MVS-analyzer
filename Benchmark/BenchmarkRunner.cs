@@ -583,9 +583,17 @@ internal static class BenchmarkRunner
         {
             token.ThrowIfCancellationRequested();
             var random = new BenchmarkRandom(outcome.Diagnostics.DerivedSeed);
-            List<Observation> rows = plan.Real != null
-                ? BenchmarkDatasets.Plasmode(plan.Real, plan.Mode, plan.Condition.Effect, plan.Design.EntitiesPerGroup, plan.Design.MeasurementsPerEntity, random)
-                : BenchmarkDatasets.Generate(plan.Design, plan.Mode, plan.Condition.Effect, plan.Condition.Contamination, random);
+            List<Observation> rows;
+            if (plan.Real != null)
+            {
+                var (plasmodeEntities, plasmodeMeasurements) = BenchmarkDatasets.ResolvePlasmodeSize(
+                    plan.Real, plan.Design.EntitiesPerGroup, plan.Design.MeasurementsPerEntity, MinMeasurements);
+                rows = BenchmarkDatasets.Plasmode(plan.Real, plan.Mode, plan.Condition.Effect, plasmodeEntities, plasmodeMeasurements, random);
+            }
+            else
+            {
+                rows = BenchmarkDatasets.Generate(plan.Design, plan.Mode, plan.Condition.Effect, plan.Condition.Contamination, random);
+            }
             AnalysisData data = AnalysisEngine.Build(rows, MinValue, MaxValue, MinMeasurements);
             double[] p = PValues(data, metrics);
             outcome.Diagnostics.PValues = p.Select(value => double.IsFinite(value) ? (double?)value : null).ToArray();

@@ -97,7 +97,10 @@ def _windows():
 def _mkdir(path, *, parents=False, exist_ok=False):
     if _windows():
         from ._windows_files import private_mkdir
-        private_mkdir(path, parents=parents, exist_ok=exist_ok)
+        try:
+            private_mkdir(path, parents=parents, exist_ok=exist_ok)
+        except ValueError as exc:
+            raise WorkflowError("invalid_workspace", str(exc)) from exc
     else:
         path.mkdir(mode=0o700, parents=parents, exist_ok=exist_ok)
 
@@ -117,7 +120,14 @@ def _read_regular(path: Path, limit: int) -> bytes:
     _safe_components(path)
     if _windows():
         from ._windows_files import read_regular
-        return read_regular(path, limit)
+        try:
+            return read_regular(path, limit)
+        except ValueError as exc:
+            if "changed" in str(exc).lower():
+                raise WorkflowError("input_changed", "Input changed during snapshot capture or exceeded its limit.") from exc
+            raise WorkflowError("invalid_file", "Only bounded regular files are supported.") from exc
+        except OSError as exc:
+            raise WorkflowError("input_unavailable", "Required local file is unavailable.") from exc
     try:
         fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     except OSError as exc:

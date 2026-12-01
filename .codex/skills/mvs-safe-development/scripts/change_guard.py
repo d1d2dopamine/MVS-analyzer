@@ -93,7 +93,7 @@ def entry(root, name):
     if not stat.S_ISREG(details.st_mode):
         fail("Unsupported special file or submodule directory: " + name)
     # Do not follow a leaf symlink. Detect ordinary modifications while hashing.
-    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
     fd = os.open(path, flags)
     try:
         before = os.fstat(fd)

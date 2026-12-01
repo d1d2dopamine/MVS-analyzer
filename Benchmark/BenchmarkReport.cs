@@ -723,7 +723,7 @@ internal static class BenchmarkReport
         try
         {
             string root = Path.Combine(
-                ApplicationDataPaths.GetLocalApplicationData(), "MVS_Analyzer");
+                ApplicationDataPaths.RequireLocalApplicationData(), "MVS_Analyzer");
             Directory.CreateDirectory(root);
             string path = Path.Combine(root, "benchmark_journal.jsonl");
 

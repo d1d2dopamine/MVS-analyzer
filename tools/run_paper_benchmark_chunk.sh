@@ -72,7 +72,7 @@ else
 fi
 
 set +e
-timeout --signal=INT --kill-after=120 "${chunk_seconds}s" "${command[@]}" 2>&1 | tee "$log"
+python3 "$paths" run-timed --seconds="$chunk_seconds" --kill-after=120 -- "${command[@]}" 2>&1 | tee "$log"
 statuses=("${PIPESTATUS[@]}")
 set -e
 code="${statuses[0]}"

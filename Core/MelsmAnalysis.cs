@@ -77,26 +77,41 @@ internal static class MelsmAnalysis
             double tau = Math.Exp(p[tauIndex]), omega = omegaIndex >= 0 ? Math.Exp(p[omegaIndex]) : 0;
             double rho = rhoIndex >= 0 ? Math.Tanh(p[rhoIndex]) : 0;
             double randomMean = rho * tau * z, randomVariance = tau * tau * (1 - rho * rho);
-            double a = 0, b = 0, c = 0, logDet = 0;
+            double a = 0, b = 0, logDet = 0;
             if (!time)
                 foreach (Cell cell in subject.Cells)
                 {
                     double logV = 2 * p[gcount + cell.Group] + omega * z, weight = Math.Exp(-logV), residual = cell.Mean - p[cell.Group] - randomMean;
                     a += cell.Count * weight; b += cell.Count * weight * residual;
-                    c += weight * (cell.SumSquares + cell.Count * residual * residual); logDet += cell.Count * logV;
+                    logDet += cell.Count * logV;
                 }
             else
                 foreach (Row row in subject.Rows)
                 {
                     double logV = 2 * p[gcount + row.Group] + omega * z + (scaleTimeIndex >= 0 ? p[scaleTimeIndex] * row.Time : 0);
                     double weight = Math.Exp(-logV), residual = row.Y - p[row.Group] - (meanTimeIndex >= 0 ? p[meanTimeIndex] * row.Time : 0) - randomMean;
-                    a += weight; b += weight * residual; c += weight * residual * residual; logDet += logV;
+                    a += weight; b += weight * residual; logDet += logV;
+                }
+            if (!double.IsFinite(a) || a <= 0 || !double.IsFinite(b) || !double.IsFinite(logDet)) return (double.NegativeInfinity, double.NaN);
+            double rBar = b / a, c0 = 0;
+            if (!time)
+                foreach (Cell cell in subject.Cells)
+                {
+                    double logV = 2 * p[gcount + cell.Group] + omega * z, weight = Math.Exp(-logV), centered = cell.Mean - p[cell.Group] - randomMean - rBar;
+                    c0 += weight * (cell.SumSquares + cell.Count * centered * centered);
+                }
+            else
+                foreach (Row row in subject.Rows)
+                {
+                    double logV = 2 * p[gcount + row.Group] + omega * z + (scaleTimeIndex >= 0 ? p[scaleTimeIndex] * row.Time : 0);
+                    double weight = Math.Exp(-logV), centered = row.Y - p[row.Group] - (meanTimeIndex >= 0 ? p[meanTimeIndex] * row.Time : 0) - randomMean - rBar;
+                    c0 += weight * centered * centered;
                 }
             double denominator = 1 + randomVariance * a;
-            double quad = c - randomVariance * b * b / denominator;
-            if (quad < -1e-6 || !double.IsFinite(quad)) return (double.NegativeInfinity, double.NaN);
-            double log = -.5 * (subject.Rows.Length * Math.Log(2 * Math.PI) + logDet + Math.Log(denominator) + Math.Max(0, quad));
-            return (log, randomMean + randomVariance * b / denominator);
+            double quad = c0 + (rBar * rBar) * (a / denominator);
+            if (quad < 0 || !double.IsFinite(quad) || !double.IsFinite(denominator) || denominator <= 0) return (double.NegativeInfinity, double.NaN);
+            double log = -.5 * (subject.Rows.Length * Math.Log(2 * Math.PI) + logDet + Math.Log(denominator) + quad);
+            return (log, randomMean + (randomVariance * a / denominator) * rBar);
         }
         Integral Integrate(Subject subject, double[] p, (double[] Nodes, double[] Weights) rule, bool predict = false)
         {
@@ -125,17 +140,25 @@ internal static class MelsmAnalysis
             }
             double likelihood = ScientificMath.LogSumExp(logWeights), location = 0, logScale = 0;
             if (predict && double.IsFinite(likelihood))
-                for (int i = 0; i < logWeights.Length; i++) { double weight = Math.Exp(logWeights[i] - likelihood); location += weight * locations[i]; logScale += weight * scales[i]; }
+                for (int i = 0; i < logWeights.Length; i++)
+                {
+                    if (!double.IsFinite(logWeights[i])) continue;
+                    double weight = Math.Exp(logWeights[i] - likelihood);
+                    if (weight <= 0 || !double.IsFinite(weight)) continue;
+                    location += weight * locations[i];
+                    logScale += weight * scales[i];
+                }
             return new Integral(likelihood, location, logScale);
         }
         int evaluations = 0;
-        double Objective(double[] p)
+        double RawObjective(double[] p)
         {
             token.ThrowIfCancellationRequested(); double value = 0;
             foreach (Subject subject in subjects) value -= Integrate(subject, p, quadrature).LogLikelihood;
             if (++evaluations % 100 == 0) progress?.Report(new ProgressInfo(0, "MELSM likelihood evaluations: " + evaluations, "Adaptive quadrature; convergence is checked, not assumed"));
-            return double.IsFinite(value) ? value : 1e100;
+            return double.IsFinite(value) ? value : double.NaN;
         }
+        double Objective(double[] p) { double value = RawObjective(p); return double.IsFinite(value) ? value : 1e100; }
         OptimizationResult bestFit = backup.Cached("fit/first", () => NumericalMethods.MinimizeWithRecording(Objective, start, lower, upper, options.MaxIterations, 1e-8, token, backup, "simplex/first"));
         // Independent scale starting values are important for the random-scale likelihood.
         if (omegaIndex >= 0)
@@ -156,7 +179,7 @@ internal static class MelsmAnalysis
             quadratureDifference = Math.Abs(refinedValue - bestFit.Value);
         }
         bool quadratureOk = double.IsFinite(quadratureDifference) && quadratureDifference <= .01;
-        double[]? standardErrors = bestFit.Converged && !bestFit.AtBoundary && quadratureOk ? NumericalMethods.StandardErrors(Objective, bestFit.Parameters) : null;
+        double[]? standardErrors = bestFit.Converged && !bestFit.AtBoundary && quadratureOk ? NumericalMethods.StandardErrors(RawObjective, bestFit.Parameters) : null;
         string status = !bestFit.Converged ? "not_converged" : !quadratureOk ? "quadrature_unstable" : bestFit.AtBoundary ? "boundary_fit" : standardErrors == null ? "singular_information" : "converged_experimental";
         double[] parameters = bestFit.Parameters; var output = new List<ModelParameter>();
         void Add(string name, int index, Func<double, double> transform, Func<double, double> derivative, string unit)

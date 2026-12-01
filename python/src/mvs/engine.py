@@ -68,7 +68,7 @@ def _option_name(name: str) -> str:
 
 def _append_options(args: list[str], options: Mapping[str, Any]) -> None:
     for key, value in options.items():
-        if value is None or value is False:
+        if key in ("json", "quiet") or value is None or value is False:
             continue
         name = _option_name(key)
         if value is True:
@@ -86,20 +86,21 @@ class Engine:
         requested = explicit or "mvs"
         try:
             if explicit:
-                resolved = shutil.which(explicit) if not Path(explicit).exists() else str(Path(explicit).expanduser().resolve())
+                candidate = Path(explicit).expanduser()
+                resolved = shutil.which(explicit) if not candidate.exists() else str(candidate.resolve())
             else:
                 resolved = shutil.which("mvs")
         except FileNotFoundError as exc:
             raise EngineNotFoundError(
-                f"Cannot find MVS CLI executable {requested!r} while resolving for 'version': {exc}"
+                f"Cannot find MVS CLI executable '{requested}' while resolving for 'version': {exc}"
             ) from exc
         except OSError as exc:
             raise EngineError(
-                f"Cannot resolve MVS CLI executable {requested!r} for 'version': {exc}"
+                f"Cannot resolve MVS CLI executable '{requested}' for 'version': {exc}"
             ) from exc
         if not resolved:
             raise EngineNotFoundError(
-                f"Cannot find MVS CLI executable {requested!r} for 'version'. "
+                f"Cannot find MVS CLI executable '{requested}' for 'version'. "
                 "Install `mvs` or set MVS_CLI=/path/to/mvs."
             )
         self.executable = resolved
@@ -128,15 +129,15 @@ class Engine:
             )
         except FileNotFoundError as exc:
             raise EngineNotFoundError(
-                f"Cannot find MVS CLI executable {self.executable!r} for {command!r}: {exc}"
+                f"Cannot find MVS CLI executable '{self.executable}' for {command!r}: {exc}"
             ) from exc
         except OSError as exc:
             raise EngineError(
-                f"Cannot run MVS CLI executable {self.executable!r} for {command!r}: {exc}"
+                f"Cannot run MVS CLI executable '{self.executable}' for {command!r}: {exc}"
             ) from exc
         except UnicodeDecodeError as exc:
             raise EngineError(
-                f"MVS CLI executable {self.executable!r} returned invalid UTF-8 output for {command!r}."
+                f"MVS CLI executable '{self.executable}' returned invalid UTF-8 output for {command!r}."
             ) from exc
         try:
             payload = json.loads(process.stdout)

@@ -1,0 +1,212 @@
+{
+  "schema": "mvs-source-pin-revisions/v6",
+  "stage": 50,
+  "note": "Stage 50 bug-audit fixes documented in docs/BUG_AUDIT.md. Prior manifests v1-v5 and original source anchors remain byte-preserved.",
+  "previousReviewedManifestSha256": "fe9420361851ba81a6372d5792e0cae3fa9137a9f92e64cf537b36201848cdd8",
+  "revisions": {
+    "Benchmark/BenchmarkDatasets.cs": {
+      "originalSha256": "eb4a320c9c52221f1792f668f02cd6930a885a4cc10d2a8a5e932a779ad0cc96",
+      "previousSha256": "51600284f4612df7f27106901d882beb8d2b63349df0d082125af99bd96d0ea6",
+      "sha256": "99dfe820fe3cfa4f77d377dca872ff60c997abffc7a90935f8b2ff683e3d0c0b",
+      "review": {
+        "completeness": "complete-retained-chain",
+        "transitionCompleteness": "complete-reviewed-transition",
+        "stages": [
+          50
+        ],
+        "reason": "BUG-03 and BUG-06: add ResolvePlasmodeSize helper so real datasets meeting LoadReal requirements do not fail plasmode splits, and fall back to pooled SD/1 for zero-mean location shift scale.",
+        "evidence": [
+          "docs/BUG_AUDIT.md"
+        ],
+        "limitation": "Audited and fixed in stage 50 bug-audit pass; C# compilation and full .NET 8 test suite require .NET 8 SDK / CI execution."
+      }
+    },
+    "Benchmark/BenchmarkMath.cs": {
+      "originalSha256": "4b72fb7b09675e321e7ca0483340d4ce636692769d75d3d85af3b55344e25641",
+      "previousSha256": "a75fd8017fe9e5b7ddde0edbdbc79f8b3bdfef582f83d072788e7c7168b6cb21",
+      "sha256": "487fa29550482b84b324d7c9e8ac7b55d7779a635e29d925c09edd7df96118d0",
+      "review": {
+        "completeness": "complete-retained-chain",
+        "transitionCompleteness": "complete-reviewed-transition",
+        "stages": [
+          50
+        ],
+        "reason": "BUG-01 and BUG-20: guard Quantile against NaN q and validate/wrap JsonException in BenchmarkStabilityMethod.ValidateBackup as InvalidDataException.",
+        "evidence": [
+          "docs/BUG_AUDIT.md"
+        ],
+        "limitation": "Audited and fixed in stage 50 bug-audit pass; C# compilation and full .NET 8 test suite require .NET 8 SDK / CI execution."
+      }
+    },
+    "Benchmark/BenchmarkOptions.cs": {
+      "originalSha256": "eaf1122cb56ceaa89dae1cb6eb421809f8457ac6d7e2825c172a6e9fb7000f0c",
+      "previousSha256": "7355cd2d9e4d2959645f00dd032792a4cfdc0494b73549f347d9beb9cc5de66c",
+      "sha256": "4db100a996cff83ee025077fa26a0c7dc05a4aa0c80eea4ae9a817556caf7c92",
+      "review": {
+        "completeness": "complete-retained-chain",
+        "transitionCompleteness": "complete-reviewed-transition",
+        "stages": [
+          50
+        ],
+        "reason": "BUG-09: resolve local application data with DoNotVerify and absolute-path verification to prevent CWD writes on Linux/macOS.",
+        "evidence": [
+          "docs/BUG_AUDIT.md"
+        ],
+        "limitation": "Audited and fixed in stage 50 bug-audit pass; C# compilation and full .NET 8 test suite require .NET 8 SDK / CI execution."
+      }
+    },
+    "Benchmark/BenchmarkReport.cs": {
+      "originalSha256": "98d633079904fef5eb25c653e77b02e21bfc01f06c88510e39733942a34dc167",
+      "previousSha256": "fde41e28eebccd516d2f9ce1ae5c2ada2526df1cb008214621c70c15cc1f0dae",
+      "sha256": "694892ced9d16b6b9887cc370f59acd446917c831656ba1a6853278a40f0903d",
+      "review": {
+        "completeness": "complete-retained-chain",
+        "transitionCompleteness": "complete-reviewed-transition",
+        "stages": [
+          50
+        ],
+        "reason": "BUG-09: resolve benchmark journal root with DoNotVerify and absolute-path verification to prevent CWD writes on Linux/macOS.",
+        "evidence": [
+          "docs/BUG_AUDIT.md"
+        ],
+        "limitation": "Audited and fixed in stage 50 bug-audit pass; C# compilation and full .NET 8 test suite require .NET 8 SDK / CI execution."
+      }
+    },
+    "Benchmark/BenchmarkRunner.cs": {
+      "originalSha256": "23869bc90ed7a77c563a78d882eea0d1407de86019b12df1c9332f58762d7ae8",
+      "previousSha256": "3fc0ce5134639fda360ae3d607ccd5bca1f979d09f2f4fa632816d400e1b94bf",
+      "sha256": "86e1b8214f6b1963cc5c29a9b38d82f4fe2368928e7f3ef4d0432812c1e95a6c",
+      "review": {
+        "completeness": "complete-retained-chain",
+        "transitionCompleteness": "complete-reviewed-transition",
+        "stages": [
+          50
+        ],
+        "reason": "BUG-03: use BenchmarkDatasets.ResolvePlasmodeSize when running real-data plasmode replications.",
+        "evidence": [
+          "docs/BUG_AUDIT.md"
+        ],
+        "limitation": "Audited and fixed in stage 50 bug-audit pass; C# compilation and full .NET 8 test suite require .NET 8 SDK / CI execution."
+      }
+    },
+    "Core/MelsmAnalysis.cs": {
+      "originalSha256": "c2b69e612209548c17c23befcde4d576d788b11d44fe4d5647c5cc6adab79ede",
+      "previousSha256": "7af9e49439091d7da4998ab94785e3a405a7622f7ea0c620364d4e26c63b7ac6",
+      "sha256": "8c91dae214ecef845e12141f2fa5be8fb8712952d155c72335a1bb050eb66e10",
+      "review": {
+        "completeness": "complete-retained-chain",
+        "transitionCompleteness": "complete-reviewed-transition",
+        "stages": [
+          50
+        ],
+        "reason": "BUG-04 and BUG-16: compute Sherman-Morrison quadratic form in centered non-negative form, skip non-finite quadrature nodes during prediction, and pass unpenalized RawObjective to StandardErrors.",
+        "evidence": [
+          "docs/BUG_AUDIT.md"
+        ],
+        "limitation": "Audited and fixed in stage 50 bug-audit pass; C# compilation and full .NET 8 test suite require .NET 8 SDK / CI execution."
+      }
+    },
+    "Infrastructure/CsvImporter.cs": {
+      "originalSha256": "f758bdac9ec5c8c805ff38048e4c46f0e50047722b12e8cf0a64dbf1216949c5",
+      "previousSha256": "093cf83527c307f7fb40e53320d9cb2ba5afc58d443e8cf123b412e68309ecc5",
+      "sha256": "17220f541ae25c20bc7b12852f4fd974480cf5ba502afaa5f8e3697a3ea376f2",
+      "review": {
+        "completeness": "complete-retained-chain",
+        "transitionCompleteness": "complete-reviewed-transition",
+        "stages": [
+          50
+        ],
+        "reason": "BUG-07 and BUG-21: reject duplicate CSV column headers and parse thousands/decimal separators strictly without silent 10x-1000x corruption.",
+        "evidence": [
+          "docs/BUG_AUDIT.md"
+        ],
+        "limitation": "Audited and fixed in stage 50 bug-audit pass; C# compilation and full .NET 8 test suite require .NET 8 SDK / CI execution."
+      }
+    },
+    "Infrastructure/PluginAssets.cs": {
+      "originalSha256": "8539080e7cdcec91a6cd4a0fe9ed2f45e924aeef9c4d1cc0ee52a33f20a7b01c",
+      "previousSha256": "8539080e7cdcec91a6cd4a0fe9ed2f45e924aeef9c4d1cc0ee52a33f20a7b01c",
+      "sha256": "6e1c2ba0a3b29f6b2818f9919174817e9722667a6da0f5a530beb3e1f51042f3",
+      "review": {
+        "completeness": "complete-retained-chain",
+        "transitionCompleteness": "complete-reviewed-transition",
+        "stages": [
+          50
+        ],
+        "reason": "BUG-23: parse integer SettingsProfile fields with CultureInfo.InvariantCulture.",
+        "evidence": [
+          "docs/BUG_AUDIT.md"
+        ],
+        "limitation": "Audited and fixed in stage 50 bug-audit pass; C# compilation and full .NET 8 test suite require .NET 8 SDK / CI execution."
+      }
+    },
+    "Infrastructure/PluginManager.cs": {
+      "originalSha256": "1461fb5b96ba62778fa7e81837a441a4013f33ebc511b1f0e2c3d96d61443228",
+      "previousSha256": "e1802d5ea1d45a894c480c854d2a5479795872f9384a0be8e93fe21870e30924",
+      "sha256": "bad19edad7e088436fd4083ce327d73c14016113ff4449b4fcf926e4504f748a",
+      "review": {
+        "completeness": "complete-retained-chain",
+        "transitionCompleteness": "complete-reviewed-transition",
+        "stages": [
+          50
+        ],
+        "reason": "BUG-08 and BUG-09: use RequireLocalApplicationData, clean up failed .installing directories, ignore .installing in ListInstalled, and enforce actual unpacked byte limit during manifest read and extraction.",
+        "evidence": [
+          "docs/BUG_AUDIT.md"
+        ],
+        "limitation": "Audited and fixed in stage 50 bug-audit pass; C# compilation and full .NET 8 test suite require .NET 8 SDK / CI execution."
+      }
+    },
+    "Infrastructure/RemoteJob.cs": {
+      "originalSha256": "f6949808f0c55c7ec9a090f5c979a73ee405258b447ad239be4b7340cf1b26ac",
+      "previousSha256": "f6949808f0c55c7ec9a090f5c979a73ee405258b447ad239be4b7340cf1b26ac",
+      "sha256": "d250b4b9cfc8f133e43356befbb7e95159df450cccdd374cc23190249dde2a3a",
+      "review": {
+        "completeness": "complete-retained-chain",
+        "transitionCompleteness": "complete-reviewed-transition",
+        "stages": [
+          50
+        ],
+        "reason": "BUG-22: let hash-verified job import_profile.json take precedence over any local plugin profile with the same ID.",
+        "evidence": [
+          "docs/BUG_AUDIT.md"
+        ],
+        "limitation": "Audited and fixed in stage 50 bug-audit pass; C# compilation and full .NET 8 test suite require .NET 8 SDK / CI execution."
+      }
+    },
+    "Infrastructure/RunAuditor.cs": {
+      "originalSha256": "944c4616c53471c4c37ec0ea62aed3102fce980e1c35d9bfddf7a1c6e290fc81",
+      "previousSha256": "cb0550d1616a3cb66cb4f55de84dfb9564d8bc0ee5b6ce018b4a5739704bd45e",
+      "sha256": "0c5d431a49273a5d8b815412201e947168d0e4e328c120914ffcb7281764ebd6",
+      "review": {
+        "completeness": "complete-retained-chain",
+        "transitionCompleteness": "complete-reviewed-transition",
+        "stages": [
+          50
+        ],
+        "reason": "BUG-23: dispose JsonDocument on every line in ReadJournal.",
+        "evidence": [
+          "docs/BUG_AUDIT.md"
+        ],
+        "limitation": "Audited and fixed in stage 50 bug-audit pass; C# compilation and full .NET 8 test suite require .NET 8 SDK / CI execution."
+      }
+    },
+    "MvsAnalyzer.Cli/HeadlessRun.cs": {
+      "originalSha256": "268a3de63b6f49bc80f8accdc49b3b6daf30f54b3adffbda9d723cb9ee3af4f7",
+      "previousSha256": "272cccf6014a80f872ef8c3126be3d0715691cbc68f86a1a57875229c350d535",
+      "sha256": "8b1e6faf09d559946425537a9bd2351597dd0aa2afdfb50b3d8eaf7bb38187ca",
+      "review": {
+        "completeness": "reviewed-current-with-historical-gap",
+        "transitionCompleteness": "complete-reviewed-transition",
+        "stages": [
+          50
+        ],
+        "reason": "BUG-22: expand directory --job paths to job.json in StateCheck matching Settings.",
+        "evidence": [
+          "docs/BUG_AUDIT.md"
+        ],
+        "limitation": "Audited and fixed in stage 50 bug-audit pass; C# compilation and full .NET 8 test suite require .NET 8 SDK / CI execution."
+      }
+    }
+  }
+}

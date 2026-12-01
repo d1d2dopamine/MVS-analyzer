@@ -13,6 +13,14 @@ internal static class ApplicationDataPaths
         Environment.SpecialFolderOption option = Environment.SpecialFolderOption.None) =>
         ResolveLocalApplicationData(Environment.GetEnvironmentVariable(OverrideVariable), option);
 
+    internal static string RequireLocalApplicationData()
+    {
+        string root = GetLocalApplicationData(Environment.SpecialFolderOption.DoNotVerify);
+        if (string.IsNullOrWhiteSpace(root) || !Path.IsPathFullyQualified(root))
+            throw new DirectoryNotFoundException("An absolute local application-data directory is required.");
+        return root;
+    }
+
     internal static string ResolveLocalApplicationData(string? overrideRoot,
         Environment.SpecialFolderOption option = Environment.SpecialFolderOption.None)
     {

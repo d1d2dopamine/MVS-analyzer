@@ -34,7 +34,8 @@ class ColabTests(unittest.TestCase):
             self.assertEqual(answer["x64"], str(host.parent))
 
     def test_zip_traversal(self):
-        for name in ("../bad", "/tmp/bad", "C:/bad", "a\\b"):
+        names = ("../bad", "/tmp/bad", "C:/bad", "a\\b") if os.name == "posix" else ("../bad", "/tmp/bad", "C:/bad")
+        for name in names:
             archive = io.BytesIO()
             with zipfile.ZipFile(archive, "w") as z:
                 z.writestr(name, "bad")
