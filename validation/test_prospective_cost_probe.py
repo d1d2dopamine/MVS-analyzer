@@ -273,10 +273,10 @@ class BindingTests(unittest.TestCase):
             for i,row in enumerate((identity,valid)):
                 d=Path(out)/f'case-{i:02}';d.mkdir();(d/'stdout.jsonl').write_bytes(probe.canonical(row));(d/'stderr.log').write_bytes(b'')
             return {'stop_reasons':[],'attempts':[{'status':'completed'}]*2}
-        with mock.patch.object(probe,'historical_reference',return_value={}),mock.patch.object(probe,'execute_schedule',side_effect=fake_execute):
+        with mock.patch.object(probe,'historical_reference',return_value={}),mock.patch.object(probe,'execute_schedule',side_effect=fake_execute),mock.patch.object(probe.os,'sched_getaffinity',return_value=set(range(8))):
             return probe.prepare(self.root,self.out,self.native,self.runtimes,[str(self.dotnet),str(self.native/'MvsAnalyzer.Core.Tests.dll')],self.history,self.result,self.build)
     def verify(self):
-        with mock.patch.object(probe,'historical_reference',return_value={}):return probe.verify(self.out,probe.digest(self.out/'bind.json'))
+        with mock.patch.object(probe,'historical_reference',return_value={}),mock.patch.object(probe.os,'sched_getaffinity',return_value=set(range(8))):return probe.verify(self.out,probe.digest(self.out/'bind.json'))
     def test_complete_binding_verifies_without_numerical_execution(self):
         m=self.prepare();self.verify();self.assertIn(str(Path(probe.__file__).resolve()),m['pins']);self.assertEqual(probe.digest(self.out/'request.json'),probe.REQUEST_SHA)
     def test_source_native_runtime_and_request_corruption(self):

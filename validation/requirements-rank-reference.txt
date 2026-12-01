@@ -1,5 +1,6 @@
 # Optional independent reference verification; never a production dependency.
 -r requirements.txt
+numpy==2.3.5
 scipy>=1.14,<2
 # Independent high-precision helper tests (not a production dependency).
 mpmath==1.3.0
