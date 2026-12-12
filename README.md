@@ -49,6 +49,10 @@ Development focuses on CLI and Python. The desktop application is archived at ve
 
 Start with [methods](docs/METHODS.md), [validation and limitations](docs/VALIDATION.md), or the [documentation index](docs/README.md). Setup guides, output formats, compatibility rules and development reports live there.
 
+## Contributing
+
+Start with [the project guide](AGENTS.md) for the source map and quick checks.
+
 ## Privacy
 
 Local analysis requires no MVS account and sends no telemetry. Colab runs on Google's service; review sensitive data before uploading or sharing a notebook or job archive.
