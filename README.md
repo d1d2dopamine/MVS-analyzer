@@ -11,18 +11,16 @@
   <a href="https://doi.org/10.5281/zenodo.22836364"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.22836364.svg" alt="DOI: 10.5281/zenodo.22836364"></a>
 </p>
 
-MVS Analyzer is a local statistical tool for data where each person, sample or device is measured several times. It compares independent groups using summaries of each entity's measurements, keeping the entity as the unit of comparison.
-
-The central question is practical: **which summaries are sensitive to the kind of change you want to detect, under the conditions represented by your data?** MVS simulates specified changes, compares detection power and false-alarm rates, and saves the assumptions and results for inspection.
+MVS Analyzer is a local tool for comparing groups when each person, sample or device was measured more than once. Say two groups each took a reaction-time test several times. Did one group respond more slowly? Did reaction times vary more from trial to trial, or did people in one group differ more from one another? Each person counts as one unit in the group comparison.
 
 ## What you can do
 
-- Explore sensitivity to shifts in measurement level, within-entity variability and between-entity heterogeneity.
-- Compare independent groups using summary metrics and inspect effect sizes, uncertainty and diagnostics.
-- Use separate workflows for variance components, estimator performance on simulated data with known truth, and experimental repeated-condition modelling.
-- Keep calibration, results and run metadata together so an analysis can be checked and reproduced.
+- Compare independent groups and inspect the size of the differences, their uncertainty, and the analysis diagnostics.
+- Run a calibration: simulate changes you care about and see how often different summaries detect them or flag a difference when none was simulated.
+- Estimate how much variability comes from within or between people, compare estimators on simulated data with known answers, or explore different conditions measured on the same people.
+- Save the calibration, results, and run settings so you can check what went into the analysis.
 
-Calibration depends on the observed data and chosen simulation scenario; it does not identify a universally best metric. The development version is not yet validated for confirmatory use: see [validation and limitations](docs/VALIDATION.md) and [project readiness](docs/PROJECT_READINESS_HANDOFF.md).
+The calibration applies to the data and scenarios you chose. A metric that works well in one study may not suit another. The development version has not been validated for confirmatory research. See [validation and limitations](docs/VALIDATION.md) and [project readiness](docs/PROJECT_READINESS_HANDOFF.md).
 
 ## Quick start
 
@@ -33,24 +31,17 @@ dotnet run --project MvsAnalyzer.Cli -- calibrate --in examples/demo_three_group
 dotnet run --project MvsAnalyzer.Cli -- analyze --in examples/demo_three_groups.csv --calibration calibration --out analysis
 ```
 
-This small demonstration uses 150 simulation repetitions, not a recommended budget for a research calibration.
+The first command estimates how well the summaries detect simulated changes in the bundled data. The second uses that calibration to compare the groups in the example. The 150 repetitions keep the demo small; they are not a recommended budget for a research calibration.
 
-The first command calibrates on the bundled example; the second uses that calibration to analyze the same data. Inspect the exported tables and diagnostics in the output directories. See [output files](docs/OUTPUTS.md) for their meaning, or run the CLI with `--help` for options.
+Start with `calibration/calibration.csv` for the calibration summary, then look for `results.csv` in the run folder under `analysis/`. See [output files](docs/OUTPUTS.md) for what the columns mean. For CLI options, use `dotnet run --project MvsAnalyzer.Cli -- --help`.
 
-For your own CSV/TSV file, use one row per measurement:
-
-- `entity`: the person, sample or device being measured
-- `group`: independent group membership
-- `value`: the numeric measurement
-- `sequence`: optional integer measurement order or timepoint
-
-Use one outcome in consistent units. Repeated conditions on the same subjects need a repeated-measures workflow, not the independent-group comparison. See [input requirements and examples](docs/DATA_FORMAT.md).
+For your own CSV or TSV, put one measurement on each row. Use `entity` for the person, sample or device ID, `group` for its independent group, and `value` for the number you measured. You can add `sequence` for an integer measurement order or time point. Keep to one outcome and consistent units. If the same people were measured under multiple conditions, use the repeated-measures workflow instead. See [input requirements and examples](docs/DATA_FORMAT.md).
 
 ## Ways to use MVS
 
 - **CLI:** run analyses locally or from scripts.
 - **Python, Jupyter and Colab:** use the [Python API](docs/PYTHON_API.md), which calls the same compiled engine. A compatible CLI is required; statistical methods are not reimplemented in Python.
-- **Local MCP:** an optional [experimental interface](docs/LOCAL_MCP.md) for summary analysis with an existing calibration. Windows runtime verification is still pending.
+- **Local MCP:** an optional [experimental interface](docs/LOCAL_MCP.md) for summary analysis with an existing calibration. The [Windows Server acceptance run for `b60824d`](https://github.com/d1d2dopamine/MVS-analyzer/actions/runs/38962489804) passed; newer source and a Windows 11 desktop MCP host still need verification.
 
 Development focuses on CLI and Python. The desktop application is archived at version 1.4.0.
 
@@ -68,12 +59,12 @@ MVS Analyzer is released under the [MIT License](LICENSE). Use [CITATION.cff](CI
 
 ## Русский
 
-MVS Analyzer — локальный инструмент для анализа данных, в которых каждый человек, образец или прибор измеряется несколько раз. Основной сценарий сравнивает независимые группы по сводным характеристикам каждого объекта. Повторные измерения одного объекта не считаются отдельными независимыми наблюдениями.
+MVS Analyzer помогает сравнивать группы, когда каждого человека, образец или прибор измеряли несколько раз. Например, две группы людей по нескольку раз прошли тест на скорость реакции. Можно проверить, кто реагировал медленнее в целом, у кого сильнее менялось время от попытки к попытке и в какой группе различия между людьми были больше. В таком сравнении каждый человек считается одним наблюдением.
 
-Идея MVS — проверить, какие характеристики чувствительны к интересующему изменению в условиях ваших данных. Для этого программа моделирует заданные изменения уровня и вариабельности, оценивает мощность и частоту ложных срабатываний, а затем сохраняет результаты вместе с настройками и диагностикой. Калибровка зависит от данных и сценария: она не выбирает универсально «лучшую» метрику.
+При калибровке программа моделирует изменения, которые вас интересуют. Затем показывает, как часто разные показатели замечают эти изменения и как часто находят различия там, где их не было. Результаты сохраняются вместе с настройками и диагностикой. Выводы калибровки зависят от ваших данных и выбранного сценария: показатель, полезный в одном исследовании, может не подойти для другого.
 
-Также доступны отдельные сценарии анализа компонентов дисперсии, сравнения оценок на моделируемых данных с известными параметрами и экспериментального моделирования повторных условий. Текущая разрабатываемая версия ещё не прошла валидацию для подтверждающих научных выводов; [ограничения](docs/VALIDATION.md) и [состояние готовности](docs/PROJECT_READINESS_HANDOFF.md) описаны отдельно.
+Есть отдельные сценарии для оценки разброса внутри людей и между ними, сравнения методов на моделируемых данных с известными параметрами и экспериментального анализа повторных условий. Текущая версия ещё не прошла валидацию для подтверждающих научных выводов. См. [ограничения](docs/VALIDATION.md) и [состояние готовности](docs/PROJECT_READINESS_HANDOFF.md).
 
-Для запуска используйте команды из раздела [Quick start](#quick-start): нужен .NET 8 SDK. Собственный CSV/TSV должен содержать столбцы `entity`, `group`, `value`, по одной строке на измерение. Подробности — в [формате данных](docs/DATA_FORMAT.md).
+Чтобы попробовать программу, установите .NET 8 SDK и выполните две команды из раздела [Quick start](#quick-start). Первая готовит калибровку, вторая сравнивает группы на примере из репозитория. Чтобы взять свои данные, сделайте CSV или TSV с одной строкой на измерение и столбцами `entity`, `group` и `value`. Если одни и те же люди участвовали в нескольких условиях, используйте сценарий повторных измерений. Подробнее см. [формат данных](docs/DATA_FORMAT.md).
 
-Основные интерфейсы — CLI и [Python API](docs/PYTHON_API.md), использующие один вычислительный движок. Есть экспериментальный [локальный MCP](docs/LOCAL_MCP.md) для анализа с готовой калибровкой; проверка его работы на Windows ещё не завершена. Desktop-версия 1.4.0 архивная. Все руководства и технические отчёты собраны в [документации](docs/README.md).
+Основные интерфейсы — CLI и [Python API](docs/PYTHON_API.md), использующие один вычислительный движок. Есть экспериментальный [локальный MCP](docs/LOCAL_MCP.md) для анализа с готовой калибровкой; [проверка на Windows Server для `b60824d`](https://github.com/d1d2dopamine/MVS-analyzer/actions/runs/38962489804) прошла. Более свежий код и запуск из MCP-клиента на Windows 11 ещё не проверены. Desktop-версия 1.4.0 архивная. Все руководства и технические отчёты собраны в [документации](docs/README.md).
