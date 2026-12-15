@@ -322,7 +322,7 @@ def _contract():
                      'Missing Stage50 review ' + field + ': ' + name)
         expected[name] = revision['sha256']
     # Allow exactly the two reviewed input/output boundary changes, not a bulk re-pin.
-    _, boundary = _read('source-pin-revisions-v7.json')
+    boundary_raw, boundary = _read('source-pin-revisions-v7.json')
     _require(set(boundary) == {'schema', 'note', 'previousReviewedManifestSha256', 'revisions'}
              and boundary['schema'] == 'mvs-source-pin-revisions/v7'
              and type(boundary['note']) is str and bool(boundary['note'].strip()),
@@ -357,6 +357,40 @@ def _contract():
             _path(path)
         _require(len(set(review['evidence'])) == len(review['evidence']), 'Duplicate CLI boundary review evidence')
         expected[name] = revision['sha256']
+    _, header = _read('source-pin-revisions-v8.json')
+    _require(set(header) == {'schema', 'note', 'previousReviewedManifestSha256', 'revisions'}
+             and header['schema'] == 'mvs-source-pin-revisions/v8'
+             and type(header['note']) is str and bool(header['note'].strip()),
+             'Unsupported CSV header review manifest')
+    _require(header['previousReviewedManifestSha256'] == hashlib.sha256(boundary_raw).hexdigest(),
+             'Reviewed v7 manifest bytes changed')
+    name = 'Infrastructure/CsvImporter.cs'
+    header_updates = header['revisions']
+    _require(type(header_updates) is dict and set(header_updates) == {name}, 'Unexpected CSV header review scope')
+    revision = header_updates[name]
+    _require(type(revision) is dict and set(revision) == {'originalSha256', 'previousSha256', 'sha256', 'review'},
+             'Unexpected CSV header revision entry')
+    _require(revision['originalSha256'] == anchors[name] and revision['previousSha256'] == expected[name],
+             'Broken CSV header revision chain')
+    _hash(revision['sha256'], name + ' current')
+    historical = {anchors[name], expected[name]}
+    if name in old:
+        historical.add(old[name]['sha256'])
+    for layer in (revisions, updates, round38_updates, round42_updates, round50_updates):
+        if name in layer:
+            historical.add(layer[name]['sha256'])
+    _require(revision['sha256'] not in historical, 'CSV header revision reuses historical source')
+    review = revision['review']
+    _require(type(review) is dict and set(review) == {'completeness', 'transitionCompleteness', 'reason', 'evidence', 'limitation'}
+             and review['completeness'] == boundary_updates[name]['review']['completeness']
+             and review['transitionCompleteness'] == 'complete-reviewed-transition'
+             and all(type(review[key]) is str and bool(review[key].strip()) for key in ('reason', 'limitation'))
+             and type(review['evidence']) is list and bool(review['evidence']),
+             'Incomplete CSV header review')
+    for path in review['evidence']:
+        _path(path)
+    _require(len(set(review['evidence'])) == len(review['evidence']), 'Duplicate CSV header review evidence')
+    expected[name] = revision['sha256']
     return anchors, expected
 
 

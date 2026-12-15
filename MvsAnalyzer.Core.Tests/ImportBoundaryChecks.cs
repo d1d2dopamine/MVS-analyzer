@@ -14,6 +14,7 @@ internal static class ImportBoundaryChecks
         ("Import sequence fallback counts and filtering are explicit", SequenceAndFiltering),
         ("Import profile maps columns and decimal-comma values", ProfileMapping),
         ("Import refuses records wider than the CSV header without changing valid decimals", ExtraFields),
+        ("Import detects delimiters outside quoted and multiline headers", HeaderDelimiter),
         ("Import preserves exact malformed and empty input errors", InvalidInputs),
         ("Import cancellation precedes file access", PreCancelled),
         ("CSV parser independently observes cancellation", ParserCancellation),
@@ -132,6 +133,23 @@ internal static class ImportBoundaryChecks
         var expected = new[] { new Observation("a", "A", 12.5, 1, "value", ""), new Observation("b", "B", 24.25, 1, "value", "") };
         foreach (var (name, bytes) in new[] { ("quoted", quoted), ("semicolon", semicolon) })
             Check(CsvImporter.Import(Write(dir, name, bytes), 0, 100), expected, CleanSummary, "utf-8", false, bytes);
+    });
+
+    private static void HeaderDelimiter() => Isolated(dir =>
+    {
+        var fixtures = new[]
+        {
+            ("semicolon", "entity;group;value;\"Notes, clock, timezone, stage, sample\"\r\na;A;12,5;ok\r\nb;B;24,25;ok\r\n"),
+            ("multiline-tab", "entity\tgroup\tvalue\t\"Notes, clock, timezone, stage, sample\r\ncontinued \"\"label\"\"\"\r\na\tA\t12,5\tok\r\nb\tB\t24,25\tok\r\n"),
+            ("leading-empty-tab", "\r\n\nentity\tgroup\tvalue\tnotes\r\na\tA\t12,5\tok\r\nb\tB\t24,25\tok\r\n"),
+            ("quoted-semicolons", "entity,group,value,\"Notes; clock; timezone; stage; sample\"\na,A,12.5,ok\nb,B,24.25,ok\n")
+        };
+        var expected = new[] { new Observation("a", "A", 12.5, 1, "value", ""), new Observation("b", "B", 24.25, 1, "value", "") };
+        foreach (var (name, input) in fixtures)
+        {
+            byte[] bytes = Encoding.UTF8.GetBytes(input);
+            Check(CsvImporter.Import(Write(dir, name, bytes), 0, 100), expected, CleanSummary, "utf-8", false, bytes);
+        }
     });
 
     private static void InvalidInputs() => Isolated(dir =>

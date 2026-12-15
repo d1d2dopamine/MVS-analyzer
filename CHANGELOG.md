@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased - CSV/TSV import
+
+- Detect the separator from the first header record, ignoring leading empty
+  lines and punctuation inside quoted fields. Correct semicolon CSV and
+  multiline-header TSV files no longer fail with a missing-column error.
+
 ## Unreleased - CLI invocation
 
 - Accept `--json` and `--quiet` before the command as well as after it. The CLI

@@ -1,0 +1,22 @@
+{
+  "schema": "mvs-source-pin-revisions/v8",
+  "note": "Single CSV header delimiter correction on top of the exact reviewed CLI boundary revision.",
+  "previousReviewedManifestSha256": "1cffc492d088817e345bfe2890fa3fb11c30188dd640b430ef04defc42f8c353",
+  "revisions": {
+    "Infrastructure/CsvImporter.cs": {
+      "originalSha256": "f758bdac9ec5c8c805ff38048e4c46f0e50047722b12e8cf0a64dbf1216949c5",
+      "previousSha256": "d5227844b70968c8d6124d2daf8571b775b76021e3bf43e2cc6c2ed5e5906f47",
+      "sha256": "b658c2139b156b8f8e0df6ef7aa0836e8400da91375e9fe195923768674d2d60",
+      "review": {
+        "completeness": "complete-retained-chain",
+        "transitionCompleteness": "complete-reviewed-transition",
+        "reason": "Use the first logical header and ignore quoted punctuation and leading empty records when auto-detecting the delimiter.",
+        "evidence": [
+          "MvsAnalyzer.Core.Tests/ImportBoundaryChecks.cs",
+          "docs/DATA_FORMAT.md"
+        ],
+        "limitation": "Automatic detection still uses the highest count, with historic tie priority; a profile can disambiguate unusual separators."
+      }
+    }
+  }
+}

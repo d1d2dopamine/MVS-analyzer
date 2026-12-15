@@ -183,5 +183,39 @@ internal static class CsvImporter
         }
         return score;
     }
-    private static List<string[]> Parse(string text,char forced=char.MinValue,CancellationToken cancellationToken=default){text=text.TrimStart('\uFEFF');string first=text.Split(new[]{"\r\n","\n"},StringSplitOptions.None)[0];char d=forced!=char.MinValue?forced:new[]{',',';','\t'}.OrderByDescending(x=>first.Count(c=>c==x)).First();var o=new List<string[]>();var row=new List<string>();var cell=new StringBuilder();bool q=false;for(int i=0;i<text.Length;i++){if((i&4095)==0)cancellationToken.ThrowIfCancellationRequested();char c=text[i];if(q){if(c=='"'&&i+1<text.Length&&text[i+1]=='"'){cell.Append('"');i++;}else if(c=='"')q=false;else cell.Append(c);}else if(c=='"')q=true;else if(c==d){row.Add(cell.ToString());cell.Clear();}else if(c=='\n'){row.Add(cell.ToString().TrimEnd('\r'));cell.Clear();if(row.Any(x=>x.Length>0))o.Add(row.ToArray());row.Clear();}else cell.Append(c);}if(q)throw new InvalidDataException("Unterminated quoted CSV field.");row.Add(cell.ToString().TrimEnd('\r'));if(row.Any(x=>x.Length>0))o.Add(row.ToArray());return o;}
+    private static char DetectDelimiter(string text, CancellationToken cancellationToken)
+    {
+        int commas = 0, semicolons = 0, tabs = 0, checkAt = 0;
+        bool started = false, quoted = false;
+        for (int i = 0; i < text.Length; i++)
+        {
+            if (i >= checkAt)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                checkAt = i + Math.Min(4096, text.Length - i);
+            }
+            char c = text[i];
+            if (!started)
+            {
+                // Parse drops empty LF/CRLF records, so they cannot supply the header.
+                if (c == '\n' || (c == '\r' && i + 1 < text.Length && text[i + 1] == '\n')) continue;
+                started = true;
+            }
+            if (c == '"')
+            {
+                if (quoted && i + 1 < text.Length && text[i + 1] == '"') i++;
+                else quoted = !quoted;
+                continue;
+            }
+            if (quoted) continue;
+            if (c == '\n') break;
+            if (c == ',') commas++;
+            else if (c == ';') semicolons++;
+            else if (c == '\t') tabs++;
+        }
+        // Keep the existing priority for ties.
+        return commas >= semicolons && commas >= tabs ? ',' : semicolons >= tabs ? ';' : '\t';
+    }
+
+    private static List<string[]> Parse(string text,char forced=char.MinValue,CancellationToken cancellationToken=default){text=text.TrimStart('\uFEFF');char d=forced!=char.MinValue?forced:DetectDelimiter(text,cancellationToken);var o=new List<string[]>();var row=new List<string>();var cell=new StringBuilder();bool q=false;for(int i=0;i<text.Length;i++){if((i&4095)==0)cancellationToken.ThrowIfCancellationRequested();char c=text[i];if(q){if(c=='"'&&i+1<text.Length&&text[i+1]=='"'){cell.Append('"');i++;}else if(c=='"')q=false;else cell.Append(c);}else if(c=='"')q=true;else if(c==d){row.Add(cell.ToString());cell.Clear();}else if(c=='\n'){row.Add(cell.ToString().TrimEnd('\r'));cell.Clear();if(row.Any(x=>x.Length>0))o.Add(row.ToArray());row.Clear();}else cell.Append(c);}if(q)throw new InvalidDataException("Unterminated quoted CSV field.");row.Add(cell.ToString().TrimEnd('\r'));if(row.Any(x=>x.Length>0))o.Add(row.ToArray());return o;}
 }
