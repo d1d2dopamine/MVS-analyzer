@@ -31,6 +31,7 @@ class SourcePinTests(unittest.TestCase):
         self.round42_only = 'Core/Round42Only.cs'
         self.round50_only = 'Infrastructure/CsvImporter.cs'
         self.round50_other = 'MvsAnalyzer.Cli/HeadlessRun.cs'
+        self.export_other = 'Infrastructure/OutputExporter.cs'
         (self.root/'Infrastructure').mkdir()
         (self.root/'MvsAnalyzer.Cli').mkdir()
         self.original = {'note': 'Historical immutable anchors', 'sha256': {
@@ -40,7 +41,8 @@ class SourcePinTests(unittest.TestCase):
             self.round38_only: digest(b'round38-only-original'),
             self.round42_only: digest(b'round42-only-original'),
             self.round50_only: digest(b'round50-only-original'),
-            self.round50_other: digest(b'round50-other-original')}}
+            self.round50_other: digest(b'round50-other-original'),
+            self.export_other: digest(b'export-other-original')}}
         self.previous = {'note': 'Older explicit review', 'sha256': {self.name: {
             'originalSha256': digest(b'original'), 'sha256': digest(b'previous')}}}
         self.previous['sha256'][self.prior_only] = {
@@ -58,6 +60,10 @@ class SourcePinTests(unittest.TestCase):
         self.reviewed['revisions'][self.v2_only].update({
             'originalSha256': digest(b'v2-only-original'),
             'previousSha256': digest(b'v2-only-original'), 'sha256': digest(b'v2-only-current')})
+        self.reviewed['revisions'][self.export_other] = copy.deepcopy(self.reviewed['revisions'][self.name])
+        self.reviewed['revisions'][self.export_other].update(
+            originalSha256=digest(b'export-other-original'),
+            previousSha256=digest(b'export-other-original'), sha256=digest(b'export-other-v2'))
         self.successor = {'schema': 'mvs-source-pin-revisions/v3', 'stage': 36,
             'note': 'Synthetic explicit successor review, not scientific proof.',
             'previousReviewedManifestSha256': '',
@@ -116,6 +122,16 @@ class SourcePinTests(unittest.TestCase):
         header_record.update(previousSha256=header_record['sha256'], sha256=digest(b'csv-header-fixed'))
         self.header = {'schema': 'mvs-source-pin-revisions/v8', 'note': 'Synthetic reviewed CSV header revision.',
                        'previousReviewedManifestSha256': '', 'revisions': {self.round50_only: header_record}}
+        self.export = {'schema': 'mvs-source-pin-revisions/v9', 'note': 'Synthetic reviewed analysis export revision.',
+                       'previousReviewedManifestSha256': '', 'revisions': {}}
+        for name, old in ((self.round50_other, self.boundary), (self.export_other, self.reviewed)):
+            record = copy.deepcopy(old['revisions'][name])
+            current = ('export-fixed:' + name).encode()
+            record.update(previousSha256=record['sha256'], sha256=digest(current))
+            record['review'].pop('stages', None)
+            record['review']['transitionCompleteness'] = 'complete-reviewed-transition'
+            self.export['revisions'][name] = record
+            (self.root/name).write_bytes(current)
         (self.root/self.round50_only).write_bytes(b'csv-header-fixed')
         (self.root/self.round42_only).write_bytes(b'round42-only-current')
         (self.root/self.prior_only).write_bytes(b'prior-only-current')
@@ -149,6 +165,36 @@ class SourcePinTests(unittest.TestCase):
         self.write('source-pin-revisions-v7.json', self.boundary)
         self.header['previousReviewedManifestSha256'] = digest((self.root/'validation/source-pin-revisions-v7.json').read_bytes())
         self.write('source-pin-revisions-v8.json', self.header)
+        self.export['previousReviewedManifestSha256'] = digest((self.root/'validation/source-pin-revisions-v8.json').read_bytes())
+        self.write('source-pin-revisions-v9.json', self.export)
+
+    def test_export_successor_binds_exact_header_manifest(self):
+        manifest = self.root/'validation/source-pin-revisions-v8.json'
+        manifest.write_bytes(manifest.read_bytes() + b' ')
+        with self.assertRaisesRegex(pins.SourcePinError, 'Reviewed v8 manifest bytes changed'):
+            self.resolve(self.export_other)
+
+    def test_export_successor_cannot_change_other_pins(self):
+        self.export['revisions'][self.other] = self.export['revisions'][self.export_other]
+        self.write_all()
+        with self.assertRaisesRegex(pins.SourcePinError, 'Unexpected analysis export review scope'):
+            self.resolve(self.other)
+
+    def test_export_successor_requires_both_reviews(self):
+        del self.export['revisions'][self.export_other]
+        self.write_all()
+        with self.assertRaisesRegex(pins.SourcePinError, 'Unexpected analysis export review scope'):
+            self.resolve(self.other)
+
+    def test_export_successor_cannot_return_to_old_metadata(self):
+        for name, old in ((self.round50_other, self.round50), (self.export_other, self.reviewed)):
+            with self.subTest(source=name):
+                current = self.export['revisions'][name]['sha256']
+                self.export['revisions'][name]['sha256'] = old['revisions'][name]['sha256']
+                self.write_all()
+                with self.assertRaisesRegex(pins.SourcePinError, 'Analysis export revision reuses historical source'):
+                    self.resolve(name)
+                self.export['revisions'][name]['sha256'] = current
 
     def test_header_successor_binds_exact_boundary_manifest(self):
         manifest = self.root/'validation/source-pin-revisions-v7.json'
@@ -965,6 +1011,7 @@ class RepositoryPinTests(unittest.TestCase):
             'source-pin-revisions-v5.json': 'fe9420361851ba81a6372d5792e0cae3fa9137a9f92e64cf537b36201848cdd8',
             'source-pin-revisions-v6.json': 'e015878b308c80757e165241b5bbe981fab0933d4c45457d7f5d6502c5070c2b',
             'source-pin-revisions-v7.json': '1cffc492d088817e345bfe2890fa3fb11c30188dd640b430ef04defc42f8c353',
+            'source-pin-revisions-v8.json': '649f863b0a2f8f52a7416dcd89af4483eda1d770cd79915411447d05c5e891fe',
         }
         for name, sha in expected.items():
             with self.subTest(manifest=name):
@@ -987,7 +1034,7 @@ class RepositoryPinTests(unittest.TestCase):
                           if item['review']['completeness'] == 'reviewed-current-with-historical-gap'}, gaps)
 
     def test_all_review_evidence_paths_exist(self):
-        for manifest in ('source-pin-revisions-v2.json','source-pin-revisions-v3.json','source-pin-revisions-v4.json', 'source-pin-revisions-v5.json', 'source-pin-revisions-v6.json', 'source-pin-revisions-v7.json', 'source-pin-revisions-v8.json'):
+        for manifest in ('source-pin-revisions-v2.json','source-pin-revisions-v3.json','source-pin-revisions-v4.json', 'source-pin-revisions-v5.json', 'source-pin-revisions-v6.json', 'source-pin-revisions-v7.json', 'source-pin-revisions-v8.json', 'source-pin-revisions-v9.json'):
             _,reviewed=pins._read(manifest)
             for name,record in reviewed['revisions'].items():
                 for evidence in record['review']['evidence']:
@@ -1116,15 +1163,20 @@ class RepositoryPinTests(unittest.TestCase):
                 self.assertEqual(record['review']['stages'],[50])
                 self.assertEqual(set(record['review']['evidence']),{'docs/BUG_AUDIT.md'})
         anchors, current = pins._contract()
-        self.assertEqual({name for name in anchors if effective[name] != current[name]}, set(v6['revisions']))
         stage50 = dict(effective)
         for name, record in v6['revisions'].items(): stage50[name] = record['sha256']
-        self.assertEqual({name for name in anchors if stage50[name] != current[name]},
-                         {'Infrastructure/CsvImporter.cs', 'MvsAnalyzer.Cli/HeadlessRun.cs'})
+        self.assertEqual({name for name in anchors if effective[name] != stage50[name]}, set(v6['revisions']))
         _, v7 = pins._read('source-pin-revisions-v7.json')
         boundary = dict(stage50)
         for name, record in v7['revisions'].items(): boundary[name] = record['sha256']
-        self.assertEqual({name for name in anchors if boundary[name] != current[name]}, {'Infrastructure/CsvImporter.cs'})
+        self.assertEqual({name for name in anchors if stage50[name] != boundary[name]},
+                         {'Infrastructure/CsvImporter.cs', 'MvsAnalyzer.Cli/HeadlessRun.cs'})
+        _, v8 = pins._read('source-pin-revisions-v8.json')
+        header = dict(boundary)
+        for name, record in v8['revisions'].items(): header[name] = record['sha256']
+        self.assertEqual({name for name in anchors if boundary[name] != header[name]}, {'Infrastructure/CsvImporter.cs'})
+        self.assertEqual({name for name in anchors if header[name] != current[name]},
+                         {'Infrastructure/OutputExporter.cs', 'MvsAnalyzer.Cli/HeadlessRun.cs'})
 
 
 if __name__=='__main__':

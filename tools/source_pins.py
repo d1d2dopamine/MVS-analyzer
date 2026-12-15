@@ -357,7 +357,7 @@ def _contract():
             _path(path)
         _require(len(set(review['evidence'])) == len(review['evidence']), 'Duplicate CLI boundary review evidence')
         expected[name] = revision['sha256']
-    _, header = _read('source-pin-revisions-v8.json')
+    header_raw, header = _read('source-pin-revisions-v8.json')
     _require(set(header) == {'schema', 'note', 'previousReviewedManifestSha256', 'revisions'}
              and header['schema'] == 'mvs-source-pin-revisions/v8'
              and type(header['note']) is str and bool(header['note'].strip()),
@@ -391,6 +391,41 @@ def _contract():
         _path(path)
     _require(len(set(review['evidence'])) == len(review['evidence']), 'Duplicate CSV header review evidence')
     expected[name] = revision['sha256']
+    _, export = _read('source-pin-revisions-v9.json')
+    _require(set(export) == {'schema', 'note', 'previousReviewedManifestSha256', 'revisions'}
+             and export['schema'] == 'mvs-source-pin-revisions/v9'
+             and type(export['note']) is str and bool(export['note'].strip()),
+             'Unsupported analysis export review manifest')
+    _require(export['previousReviewedManifestSha256'] == hashlib.sha256(header_raw).hexdigest(),
+             'Reviewed v8 manifest bytes changed')
+    export_updates = export['revisions']
+    export_scope = {'Infrastructure/OutputExporter.cs': revisions, 'MvsAnalyzer.Cli/HeadlessRun.cs': boundary_updates}
+    _require(type(export_updates) is dict and set(export_updates) == set(export_scope),
+             'Unexpected analysis export review scope')
+    for name, revision in export_updates.items():
+        _require(type(revision) is dict and set(revision) == {'originalSha256', 'previousSha256', 'sha256', 'review'},
+                 'Unexpected analysis export revision entry: ' + name)
+        _require(revision['originalSha256'] == anchors[name] and revision['previousSha256'] == expected[name],
+                 'Broken analysis export revision chain: ' + name)
+        _hash(revision['sha256'], name + ' current')
+        historical = {anchors[name], expected[name]}
+        if name in old:
+            historical.add(old[name]['sha256'])
+        for layer in (revisions, updates, round38_updates, round42_updates, round50_updates, boundary_updates):
+            if name in layer:
+                historical.add(layer[name]['sha256'])
+        _require(revision['sha256'] not in historical, 'Analysis export revision reuses historical source: ' + name)
+        review = revision['review']
+        _require(type(review) is dict and set(review) == {'completeness', 'transitionCompleteness', 'reason', 'evidence', 'limitation'}
+                 and review['completeness'] == export_scope[name][name]['review']['completeness']
+                 and review['transitionCompleteness'] == 'complete-reviewed-transition'
+                 and all(type(review[key]) is str and bool(review[key].strip()) for key in ('reason', 'limitation'))
+                 and type(review['evidence']) is list and bool(review['evidence']),
+                 'Incomplete analysis export review: ' + name)
+        for path in review['evidence']:
+            _path(path)
+        _require(len(set(review['evidence'])) == len(review['evidence']), 'Duplicate analysis export review evidence')
+        expected[name] = revision['sha256']
     return anchors, expected
 
 

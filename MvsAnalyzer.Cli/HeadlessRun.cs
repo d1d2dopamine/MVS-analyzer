@@ -114,8 +114,8 @@ internal static class HeadlessRun
         List<ResultRow> results = AnalysisEngine.Results(analysed, state.Rows, new CliProgress(), CliCancellation.Token, settings.Alpha, settings.EquivalenceMargin, state.Seed);
         settings.GenerateFigures = false; settings.FigureOutputFolder = output; settings.FigureFolderConfirmed = true;
         settings.AutoExportResults = settings.AutoExportCalibration = settings.AutoExportQuality = settings.AutoExportManifest = true;
-        string runId = DateTime.UtcNow.ToString("yyyy-MM-dd_HHmmss", CultureInfo.InvariantCulture);
-        string folder = OutputExporter.PrepareRunFolder(settings, runId);
+        string stamp = DateTime.UtcNow.ToString("yyyy-MM-dd_HHmmss", CultureInfo.InvariantCulture);
+        string folder = OutputExporter.PrepareRunFolder(settings, stamp, out string runId);
         string project = args.Value("--project") ?? job?.Project ?? "Headless analysis";
         string description = args.Value("--description") ?? job?.Description ?? "";
         CliMachineContext.BeginOutput(folder, runId);

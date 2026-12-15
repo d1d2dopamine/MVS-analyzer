@@ -1,0 +1,37 @@
+{
+  "schema": "mvs-source-pin-revisions/v9",
+  "note": "Two-source CLI analysis export identity correction on top of the exact reviewed v8 bytes.",
+  "previousReviewedManifestSha256": "649f863b0a2f8f52a7416dcd89af4483eda1d770cd79915411447d05c5e891fe",
+  "revisions": {
+    "Infrastructure/OutputExporter.cs": {
+      "originalSha256": "6077b57255013753f62b76ccc224484d156e68dbe20cbb72aaee28dae1071094",
+      "previousSha256": "b6d40a3eb66b8989dbeb4a66967deae39a711e54a710b6f87cd938cc1c4908ff",
+      "sha256": "e372c13b0bf4e259b44de1cd8c7d1ebd86683acb5e4e595bf8feafaf10b38b4b",
+      "review": {
+        "completeness": "complete-retained-chain",
+        "transitionCompleteness": "complete-reviewed-transition",
+        "reason": "Return the existing randomized folder identity without exposing the configured prefix or changing the folder path.",
+        "evidence": [
+          "tools/test_cli_safety.py",
+          "docs/CLI_MACHINE_PROTOCOL.md"
+        ],
+        "limitation": "Applies to new CLI summary analyses only; older journal entries and reports are not migrated. No scientific calculation is changed."
+      }
+    },
+    "MvsAnalyzer.Cli/HeadlessRun.cs": {
+      "originalSha256": "268a3de63b6f49bc80f8accdc49b3b6daf30f54b3adffbda9d723cb9ee3af4f7",
+      "previousSha256": "b6fd1df5cbd4a7c41b89273291da4290f9cfdf083186c23095b0e4cd079c1fad",
+      "sha256": "26305abd02d46bf4de482b71d7487366891a0b74dd93cbe021911ac8314914af",
+      "review": {
+        "completeness": "reviewed-current-with-historical-gap",
+        "transitionCompleteness": "complete-reviewed-transition",
+        "reason": "Use the actual export identity in the CLI response, report, and journal so same-second runs can be distinguished.",
+        "evidence": [
+          "tools/test_cli_safety.py",
+          "docs/CLI_MACHINE_PROTOCOL.md"
+        ],
+        "limitation": "Applies to new CLI summary analyses only; older journal entries and reports are not migrated. No scientific calculation is changed."
+      }
+    }
+  }
+}

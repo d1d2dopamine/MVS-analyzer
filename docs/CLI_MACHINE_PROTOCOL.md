@@ -24,11 +24,11 @@ Example shape:
   "status": "completed",
   "command": "analyze",
   "exitCode": 0,
-  "runId": "2026-09-18_103000",
-  "outputDirectory": "/work/analysis/MVS_Run_...",
+  "runId": "2026-09-18_103000_83a1f7de",
+  "outputDirectory": "/work/analysis/MVS_2026-09-18_103000_83a1f7de",
   "applicationVersion": "1.4.0",
   "engineVersion": "1.6.0",
-  "manifestPath": "/work/analysis/MVS_Run_.../run_manifest.json",
+  "manifestPath": "/work/analysis/MVS_2026-09-18_103000_83a1f7de/run_manifest.json",
   "artifacts": [],
   "diagnostics": [],
   "error": null
@@ -60,6 +60,14 @@ are null. A successful response retains the checked directory in
 `outputDirectory`; a failed validation has no output directory. With
 `--normalize`, the chosen state file can still be rewritten in place; this
 does not make it an analysis artifact.
+
+## Analysis export identity
+
+A new CLI summary analysis uses the same run ID in its JSON response, saved
+manifest and local journal. The ID includes the random suffix already used in
+the output folder, but not a customized folder prefix. Runs completed within
+the same second therefore do not share a timestamp-only identifier. Treat
+`runId` as an opaque string; past reports with timestamp-only IDs are not rewritten.
 
 ## Completed analysis with a provenance warning (round 20)
 

@@ -449,6 +449,44 @@ def state_check_ignores_existing_report(h):
     h.check(snapshot(normalized) == previous, "Normalization did not restore just the canonical state bytes")
 
 
+def analysis_export_ids_match_reports(h):
+    h.require_state()
+    root = h.case("analysis-export-ids")
+    output = root / "reports"
+    appdata = root / "appdata"
+    settings_folder = appdata / "MVS_Analyzer"
+    settings_folder.mkdir(parents=True)
+    (settings_folder / "settings.txt").write_text("outputPrefix=PrivatePrefix\n", encoding="utf-8")
+    previous_env = h.env
+    h.env = dict(previous_env, MVS_APPDATA_ROOT=str(appdata))
+    reports = []
+    try:
+        for index, (prefix, options) in enumerate((("MVS", []), ("PrivatePrefix", ["--local-settings"]))):
+            payload = h.invoke(f"analysis-export-{index}", ["analyze", "--in", h.valid, "--calibration",
+                               h.baseline, "--out", output, "--project", f"Synthetic {index}",
+                               "--json", "--quiet", *options], expected=0)
+            folder = Path(payload["outputDirectory"])
+            manifest = strict_json(Path(payload["manifestPath"]).read_text(encoding="utf-8"))
+            reports.append((prefix, folder, payload["runId"], manifest))
+    finally:
+        h.env = previous_env
+
+    h.check(len({folder for _, folder, _, _ in reports}) == 2, "Exports overwrote one another")
+    for index, (prefix, folder, run_id, manifest) in enumerate(reports):
+        h.check(folder.name == f"{prefix}_{run_id}", "The reported run ID omitted the export folder's suffix")
+        h.check(run_id == manifest["runId"] and manifest["project"]["name"] == f"Synthetic {index}",
+                "The run ID or project did not match the saved manifest")
+
+    journal = [strict_json(line) for line in (settings_folder / "run_journal.jsonl").read_text(
+               encoding="utf-8").splitlines()]
+    h.check({(entry["runId"], Path(entry["folder"])) for entry in journal} ==
+            {(run_id, folder) for _, folder, run_id, _ in reports}, "Journal entries do not identify their reports")
+    h.check(len(journal) == len({entry["runId"] for entry in journal}) == 2, "Duplicate or missing journal ID")
+    for name in ("results.csv", "results.json", "metric_availability.csv", "calibration_state.json"):
+        h.check((reports[0][1] / name).read_bytes() == (reports[1][1] / name).read_bytes(),
+                f"Export identity or prefix affected {name}")
+
+
 def successful_overwrite(h):
     h.require_state()
     name = "valid-overwrite"
@@ -725,6 +763,7 @@ def suite(h):
     add("Analysis rejects a blocked output directory before computing", analyze_output_folder_preflight)
     add("CLI accepts global flags before a command", leading_global_options)
     add("State validation never adopts an older report", state_check_ignores_existing_report)
+    add("Summary exports share a distinct ID across folder, manifest, and journal", analysis_export_ids_match_reports)
     add("Explicit legitimate overwrite and preserved unrelated file", successful_overwrite)
     for command in ("calibrate", "variance", "melsm"):
         for filename in OUTPUTS[command]:

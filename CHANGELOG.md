@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased - analysis export identity
+
+- Use the export folder's existing random suffix in the ID of each CLI analysis,
+  so two reports saved within the same second can be distinguished in the CLI,
+  manifest and journal.
+
 ## Unreleased - calibration verification
 
 - Stop `state-check --json` from reporting a previous analysis's files and

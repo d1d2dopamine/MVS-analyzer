@@ -11,11 +11,14 @@ internal static class OutputExporter
     public static string FormulaHash => ScientificMath.Hash(FormulaSpecification);
     public static bool AnyAutomaticOutput(AppSettings s) => s.AutoExportResults || s.AutoExportCalibration || s.AutoExportQuality || s.AutoExportManifest || s.GenerateFigures;
     public static string PrepareRunFolder(AppSettings settings, string runId)
+        => PrepareRunFolder(settings, runId, out _);
+    public static string PrepareRunFolder(AppSettings settings, string runId, out string exportId)
     {
         if (string.IsNullOrWhiteSpace(settings.FigureOutputFolder)) throw new InvalidOperationException("Select an output folder.");
         string prefix = Safe(settings.OutputPrefix); if (prefix.Length == 0) prefix = "MVS";
-        // A random suffix prevents collisions across processes as well as sequential runs.
-        string path = Path.Combine(settings.FigureOutputFolder, prefix + "_" + Safe(runId) + "_" + Guid.NewGuid().ToString("N")[..8]);
+        // Share the folder's collision-resistant identity without exposing the configured prefix.
+        exportId = Safe(runId) + "_" + Guid.NewGuid().ToString("N")[..8];
+        string path = Path.Combine(settings.FigureOutputFolder, prefix + "_" + exportId);
         Directory.CreateDirectory(path); return path;
     }
     public static List<OutputArtifact> Export(string folder, string runId, string project, string projectDescription, string projectMode,
