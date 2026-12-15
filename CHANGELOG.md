@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased - calibration verification
+
+- Stop `state-check --json` from reporting a previous analysis's files and
+  manifest as current output, including when a new dataset fails validation.
+
 ## Unreleased - CSV/TSV import
 
 - Detect the separator from the first header record, ignoring leading empty

@@ -96,9 +96,13 @@ internal static class CliMachineProtocol
         // Untracked legacy commands retain their existing directory-listing contract.
         bool tracked = CliMachineContext.EmissionDirectory != null;
         string? folder = tracked ? CliMachineContext.EmissionDirectory : CliMachineContext.OutputDirectory;
-        object[] artifacts = tracked ? CliMachineContext.VerifiedPartialArtifacts().Cast<object>().ToArray() : EnumerateArtifacts(folder);
-        string? manifest = tracked
-            ? artifacts.Cast<CliMachineContext.WrittenArtifact>().FirstOrDefault(a => a.name is "run_manifest.json" or "benchmark_manifest.json")?.path
+        // State verification describes an input, not a run in the directory being checked.
+        bool stateCheck = command == "state-check";
+        if (stateCheck && exitCode != 0) folder = null;
+        object[] artifacts = stateCheck ? Array.Empty<object>()
+            : tracked ? CliMachineContext.VerifiedPartialArtifacts().Cast<object>().ToArray() : EnumerateArtifacts(folder);
+        string? manifest = stateCheck ? null
+            : tracked ? artifacts.Cast<CliMachineContext.WrittenArtifact>().FirstOrDefault(a => a.name is "run_manifest.json" or "benchmark_manifest.json")?.path
             : FindManifest(folder);
         string? runId = partial ? CliMachineContext.EmissionRunId : CliMachineContext.RunId ?? ReadRunId(manifest);
         string status = exitCode switch { 0 => "completed", 2 => "diagnostic", _ => "error" };

@@ -404,6 +404,51 @@ def leading_global_options(h):
             "Moving flags hid a duplicate or created output before rejecting it")
 
 
+def state_check_ignores_existing_report(h):
+    h.require_state()
+    root = h.case("state-check-report-scope")
+    args = ["analyze", "--in", h.valid, "--calibration", h.baseline,
+            "--out", root / "analysis", "--json", "--quiet"]
+    analysis = h.invoke("state-check-prior-analysis", args, expected=0)
+    folder = Path(analysis["outputDirectory"])
+    h.check(analysis["manifestPath"] == str(folder / "run_manifest.json")
+            and any(a["name"] == "results.csv" for a in analysis["artifacts"]),
+            "Fixture must have a real report from a previous analysis")
+    before = snapshot(folder)
+
+    def verify_no_report(payload):
+        h.check(payload["artifacts"] == [] and payload["manifestPath"] is None and payload["runId"] is None,
+                "State validation advertised a previous analysis as current output")
+
+    valid = h.invoke("state-check-existing-report", ["state-check", "--in", h.valid,
+                     "--calibration", folder, "--json"], expected=0)
+    verify_no_report(valid)
+    h.check(Path(valid["outputDirectory"]) == folder, "Successful validation lost the checked folder")
+
+    changed_bytes = h.data.replace(b"B0,B,13.1,", b"B0,B,17.1,", 1)
+    h.check(changed_bytes != h.data, "Expected synthetic measurement was not found")
+    changed = root / "new.csv"
+    changed.write_bytes(changed_bytes)
+    wrong = h.invoke("state-check-mismatched-existing-report", ["state-check", "--in", changed,
+                     "--calibration", folder, "--json"], error_type="InvalidDataException")
+    verify_no_report(wrong)
+    h.check("Calibration input hash mismatch" in wrong["error"]["message"], "Wrong justification for rejection")
+    h.check(snapshot(folder) == before and changed.read_bytes() == changed_bytes, "Read-only state-check altered files")
+
+    # Normalization, unlike validation, rewrites only the explicitly selected state.
+    normalized = root / "normalize"
+    shutil.copytree(folder, normalized)
+    state = normalized / "calibration_state.json"
+    original = state.read_bytes()
+    state.write_bytes(b"\n" + original)
+    previous = snapshot(normalized)
+    fixed = h.invoke("state-check-normalize-existing-report", ["state-check", "--in", h.valid,
+                     "--calibration", normalized, "--normalize", "--json"], expected=0)
+    verify_no_report(fixed)
+    previous[state.name] = ("file", original)
+    h.check(snapshot(normalized) == previous, "Normalization did not restore just the canonical state bytes")
+
+
 def successful_overwrite(h):
     h.require_state()
     name = "valid-overwrite"
@@ -679,6 +724,7 @@ def suite(h):
     add("Resume preserves forced calibration identity and warnings", resumed_force_keeps_calibration_identity)
     add("Analysis rejects a blocked output directory before computing", analyze_output_folder_preflight)
     add("CLI accepts global flags before a command", leading_global_options)
+    add("State validation never adopts an older report", state_check_ignores_existing_report)
     add("Explicit legitimate overwrite and preserved unrelated file", successful_overwrite)
     for command in ("calibrate", "variance", "melsm"):
         for filename in OUTPUTS[command]:

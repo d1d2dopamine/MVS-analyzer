@@ -51,6 +51,16 @@ promise (`help --json` prints usage). This known gap is recorded rather than
 represented as a passing structured-help check. Unexpected failures after writes
 begin can still leave partial artifacts; preflight is not transactional output.
 
+## Calibration state verification
+
+`state-check` reports the status of validating an input calibration, not an
+analysis run. The JSON never adopts files, a manifest or a run ID from the
+calibration's directory: `artifacts` is empty and `manifestPath` and `runId`
+are null. A successful response retains the checked directory in
+`outputDirectory`; a failed validation has no output directory. With
+`--normalize`, the chosen state file can still be rewritten in place; this
+does not make it an analysis artifact.
+
 ## Completed analysis with a provenance warning (round 20)
 
 If analysis artifacts were saved but local journal append failed, `diagnostics`
