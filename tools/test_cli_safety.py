@@ -296,6 +296,85 @@ def successful_calibration(h):
     h.baseline = output
 
 
+def resumed_force_keeps_calibration_identity(h):
+    original = h.require_state()
+    root = h.case("resume-forced-calibration")
+    changed = root / "changed.csv"
+    # Change real measurement bytes; do not rely on an inconsequential newline edit.
+    changed_bytes = h.data.replace(b"B0,B,13.1,", b"B0,B,17.1,", 1)
+    h.check(changed_bytes != h.data, "Expected synthetic measurement was not found")
+    changed.write_bytes(changed_bytes)
+    prior_env = h.env
+    h.env = dict(prior_env, MVS_DISABLE_BACKUPS="0", MVS_BACKUP_DIR=str(root / "capture"),
+                 MVS_APPDATA_ROOT=str(root / "appdata"))
+    try:
+        direct = h.invoke("analyze-force", ["analyze", "--in", changed, "--out", root / "direct", "--calibration",
+                          h.baseline, "--force", "--json", "--quiet"], expected=0)
+        checkpoint, = [p for p in (root / "capture").glob("*.mvsbackup") if ".previous." not in p.name]
+        checkpoint_digest = sha(checkpoint.read_bytes())
+        h.env["MVS_BACKUP_DIR"] = str(root / "replay")
+        replay = h.invoke("resume-force", ["resume", "--in", checkpoint, "--out", root / "resumed", "--json", "--quiet"], expected=0)
+        output = Path(replay["outputDirectory"])
+        direct_dir = Path(direct["outputDirectory"])
+        manifest = strict_json((output / "run_manifest.json").read_text(encoding="utf-8"))
+        direct_manifest = strict_json((direct_dir / "run_manifest.json").read_text(encoding="utf-8"))
+        h.check(manifest["inputData"]["sha256"] == sha(changed_bytes), "Restore lost analysis dataset identity")
+        h.check(manifest["calibrationInput"] == direct_manifest["calibrationInput"] ==
+                {"sha256": original["DatasetHash"], "forcedReuse": True}, "Restore relabelled the forced calibration")
+        h.check(any("compatibility has NOT been established" in x for x in manifest["warnings"]),
+                "Restore omitted the report warning")
+        h.check(any(x["code"] == "forced_calibration_reuse" for x in replay["diagnostics"]),
+                "Restore omitted the machine warning")
+        state = output / "calibration_state.json"
+        h.check(state.read_bytes() == (direct_dir / state.name).read_bytes(), "Restore changed the source calibration state")
+        h.check((output / "results.csv").read_bytes() == (direct_dir / "results.csv").read_bytes(),
+                "Restore changed numerical result rows")
+        refused = h.invoke("analyze-without-force", ["analyze", "--in", changed, "--out", root / "rejected",
+                           "--calibration", output, "--json", "--quiet"], error_type="InvalidDataException")
+        h.check("Calibration belongs to different input bytes" in refused["error"]["message"],
+                "Resumed state did not reject mismatched data for the expected reason")
+        h.invoke("verify-original-calibration", ["state-check", "--in", h.valid, "--calibration", output, "--json"], expected=0)
+        h.check(not (root / "rejected").exists() and changed.read_bytes() == changed_bytes and h.valid.read_bytes() == h.data
+                and sha(checkpoint.read_bytes()) == checkpoint_digest, "Restore or rejection changed a source")
+    finally:
+        h.env = prior_env
+
+
+def analyze_output_folder_preflight(h):
+    h.require_state()
+    root = h.case("analyze-output-folder")
+    blocker = root / "not-a-folder.csv"
+    blocker.write_bytes(b"Keep this existing file unchanged.\n")
+    before = snapshot(root)
+    previous_env = h.env
+    h.env = dict(previous_env, MVS_DISABLE_BACKUPS="0", MVS_BACKUP_DIR=str(root / "backups"),
+                 MVS_APPDATA_ROOT=str(root / "appdata"))
+    try:
+        for i, folder in enumerate((blocker, blocker / "nested" / "output")):
+            name = f"analyze-output-obstruction-{i}"
+            payload = h.invoke(name, ["analyze", "--in", h.valid, "--calibration",
+                               h.baseline, "--out", folder, "--json", "--quiet"])
+            h.check(not (root / "backups").exists(), f"{name}: analysis already computed and made a checkpoint")
+            h.check(snapshot(root) == before, f"{name}: source or destination changed before rejection")
+            error = payload["error"]
+            h.check(error["type"] == "InvalidDataException" and "Invalid --out folder" in error["message"]
+                    and str(blocker) in error["message"] and "Choose another output folder" in error["message"],
+                    f"{name}: error must identify the blocked path, option and next step")
+        # A nonempty output directory is valid for analyze: it creates a fresh child.
+        output = root / "existing"
+        output.mkdir()
+        (output / "keep.txt").write_bytes(b"unchanged")
+        h.env["MVS_DISABLE_BACKUPS"] = "1"
+        success = h.invoke("analyze-existing-output-folder", ["analyse", "--in", h.valid, "--calibration",
+                           h.baseline, "--out", output, "--json", "--quiet"], expected=0)
+        run_folder = Path(success["outputDirectory"])
+        h.check(run_folder.parent == output and (run_folder / "results.csv").is_file()
+                and (output / "keep.txt").read_bytes() == b"unchanged",
+                "Analysis must keep existing files and use a separate results directory")
+    finally:
+        h.env = previous_env
+
+
 def successful_overwrite(h):
     h.require_state()
     name = "valid-overwrite"
@@ -568,6 +647,8 @@ def suite(h):
         tests.addTest(unittest.FunctionTestCase(execute_case, description=name))
 
     add("Separate input calibration, native state-check and artifact hashes", successful_calibration)
+    add("Resume preserves forced calibration identity and warnings", resumed_force_keeps_calibration_identity)
+    add("Analysis rejects a blocked output directory before computing", analyze_output_folder_preflight)
     add("Explicit legitimate overwrite and preserved unrelated file", successful_overwrite)
     for command in ("calibrate", "variance", "melsm"):
         for filename in OUTPUTS[command]:

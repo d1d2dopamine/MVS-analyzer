@@ -57,6 +57,9 @@ internal static class CsvImporter
         {
             if ((i & 1023) == 1) cancellationToken.ThrowIfCancellationRequested();
             string[] row = rows[i];
+            if (row.Length > h.Length)
+                throw new InvalidDataException(
+                    $"CSV data record {i} has {row.Length} fields; the header has {h.Length}. Check separators and quote any field containing the separator.");
             if (new[] { entity, value, group }.Any(x => x >= row.Length)) { malformed++; continue; }
             if (!TryDouble(row[value], profile?.DecimalComma ?? false, out double number)) { invalid++; continue; }
             if (number < minValue || number > maxValue) { excluded++; continue; }

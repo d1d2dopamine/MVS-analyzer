@@ -3,7 +3,7 @@ using System.Text.Json.Nodes;
 using MvsAnalyzer.Benchmarking;
 namespace MvsAnalyzer;
 internal sealed record BackupRunResult(string Folder, AnalysisData? Data = null, List<CalibrationRow>? Calibration = null,
-    List<ResultRow>? Results = null, CalibrationState? State = null, int ExitCode = 0);
+    List<ResultRow>? Results = null, CalibrationState? State = null, int ExitCode = 0, bool ForcedCalibrationReuse = false);
 
 // Whitelisted in-process operations only. No execution of commands or plugins from an archive.
 internal static class BackupRunner
@@ -68,15 +68,21 @@ internal static class BackupRunner
             case "analyze":
                 List<CalibrationRow> rows = r.Calibration ?? throw new InvalidDataException("Missing calibration.");
                 var results = AnalysisEngine.Results(Data(r), rows, progress, token, r.Alpha, r.Margin, r.Seed);
-                CalibrationState analysisState = State(r, rows, dataset, hash, document);
+                CalibrationState? originalCalibration = r.Context?.Calibration;
+                string calibrationHash = originalCalibration?.DatasetHash ?? hash;
+                bool forcedReuse = !hash.Equals(calibrationHash, StringComparison.OrdinalIgnoreCase);
+                // A forced analysis cannot create a reusable calibration for its analysis dataset.
+                CalibrationState analysisState = forcedReuse ? originalCalibration! : State(r, rows, dataset, hash, document);
                 var settings = Settings(r); settings.FigureOutputFolder = folder; settings.FigureFolderConfirmed = true; settings.GenerateFigures = false;
                 settings.AutoExportResults = settings.AutoExportCalibration = settings.AutoExportQuality = settings.AutoExportManifest = true;
                 Write(CalibrationPersistence.FileName, () => CalibrationPersistence.Write(Path.Combine(folder, CalibrationPersistence.FileName), analysisState));
                 analysisState = CalibrationPersistence.Read(Path.Combine(folder, CalibrationPersistence.FileName)); Write("backup_resume.json", () => Provenance(folder));
                 var files = new List<OutputArtifact> { OutputExporter.FromFile("Calibration state", Path.Combine(folder, CalibrationPersistence.FileName)), OutputExporter.FromFile("Resume provenance", Path.Combine(folder, "backup_resume.json")) };
                 OutputExporter.Export(folder, "restored_" + DateTime.UtcNow.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture), r.Context?.Project ?? "Restored project", r.Context?.Description ?? "", "Exploratory; resumed from checkpoint",
-                    dataset, hash, Data(r), rows, results, settings, analysisState.Repetitions, files, analysisState.CalibrationSource, observeWrite: Observe);
-                return new(folder, full, rows, results, analysisState);
+                    dataset, hash, Data(r), rows, results, settings, analysisState.Repetitions, files, analysisState.CalibrationSource,
+                    calibrationDatasetHash: calibrationHash, forcedCalibrationReuse: forcedReuse, observeWrite: Observe);
+                // Save the exploratory report, but do not load this pair as calibrated data in the desktop workspace.
+                return forcedReuse ? new(folder, Results: results, ForcedCalibrationReuse: true) : new(folder, full, rows, results, analysisState);
             case "variance":
                 var variance = VarianceAnalysis.Run(Data(r), r.Repetitions, r.ReferenceReplications, r.Effect, r.SecondEffect, r.Seed, r.Alpha, progress, token);
                 Write("variance_report.json", () => ScientificJson.Write(Path.Combine(folder, "variance_report.json"), variance));

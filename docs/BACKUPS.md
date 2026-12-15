@@ -36,6 +36,12 @@ mvs resume --in MVS_Backups.zip --out results
 mvs resume --in MVS_Backups.zip --out results --id <backup-id>
 ```
 
+If the original analysis used `--force` to reuse a calibration from different input
+bytes, resuming does not make the calibration compatible. The report retains both
+hashes and the warning, and `calibration_state.json` still belongs to the original
+calibration dataset. The desktop saves this exploratory report without loading it
+as a calibrated dataset.
+
 ## Checkpoint boundaries and limits
 
 Checkpoint writes are throttled to approximately 15 seconds and occur at safe completed-unit boundaries, not by copying the entire process memory. The initial request is saved before expensive work. Completion and cooperative cancellation also flush the latest safe state.

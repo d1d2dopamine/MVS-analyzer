@@ -265,7 +265,7 @@ def _contract():
                      'Missing Round42 review ' + field + ': ' + name)
         expected[name] = revision['sha256']
     # Stage 50 bug-audit fixes are mandatory and bind the exact byte-preserved v5 review.
-    _, round50 = _read('source-pin-revisions-v6.json')
+    round50_raw, round50 = _read('source-pin-revisions-v6.json')
     _require(set(round50) == {'schema', 'stage', 'note',
                               'previousReviewedManifestSha256', 'revisions'},
              'Unexpected Stage50 manifest fields')
@@ -320,6 +320,42 @@ def _contract():
         for field in ('reason', 'limitation'):
             _require(type(review[field]) is str and bool(review[field].strip()),
                      'Missing Stage50 review ' + field + ': ' + name)
+        expected[name] = revision['sha256']
+    # Allow exactly the two reviewed input/output boundary changes, not a bulk re-pin.
+    _, boundary = _read('source-pin-revisions-v7.json')
+    _require(set(boundary) == {'schema', 'note', 'previousReviewedManifestSha256', 'revisions'}
+             and boundary['schema'] == 'mvs-source-pin-revisions/v7'
+             and type(boundary['note']) is str and bool(boundary['note'].strip()),
+             'Unsupported CLI boundary review manifest')
+    _require(boundary['previousReviewedManifestSha256'] == hashlib.sha256(round50_raw).hexdigest(),
+             'Reviewed v6 manifest bytes changed')
+    reviewed_paths = {'Infrastructure/CsvImporter.cs', 'MvsAnalyzer.Cli/HeadlessRun.cs'}
+    boundary_updates = boundary['revisions']
+    _require(type(boundary_updates) is dict and set(boundary_updates) == reviewed_paths
+             and reviewed_paths.issubset(round50_updates), 'Unexpected CLI boundary review scope')
+    for name, revision in boundary_updates.items():
+        _require(type(revision) is dict and set(revision) == {'originalSha256', 'previousSha256', 'sha256', 'review'},
+                 'Unexpected CLI boundary review entry: ' + name)
+        _require(revision['originalSha256'] == anchors[name] and revision['previousSha256'] == expected[name],
+                 'Broken CLI boundary revision chain: ' + name)
+        _hash(revision['sha256'], name + ' current')
+        historical = {anchors[name], expected[name]}
+        if name in old:
+            historical.add(old[name]['sha256'])
+        for layer in (revisions, updates, round38_updates, round42_updates):
+            if name in layer:
+                historical.add(layer[name]['sha256'])
+        _require(revision['sha256'] not in historical, 'CLI boundary revision reuses historical source: ' + name)
+        review = revision['review']
+        _require(type(review) is dict and set(review) == {'completeness', 'transitionCompleteness', 'reason', 'evidence', 'limitation'}
+                 and review['completeness'] == round50_updates[name]['review']['completeness']
+                 and review['transitionCompleteness'] == 'complete-reviewed-transition'
+                 and all(type(review[key]) is str and bool(review[key].strip()) for key in ('reason', 'limitation'))
+                 and type(review['evidence']) is list and bool(review['evidence']),
+                 'Incomplete CLI boundary review: ' + name)
+        for path in review['evidence']:
+            _path(path)
+        _require(len(set(review['evidence'])) == len(review['evidence']), 'Duplicate CLI boundary review evidence')
         expected[name] = revision['sha256']
     return anchors, expected
 

@@ -12,6 +12,15 @@ internal static class OutputSafety
     internal static readonly string[] MelsmFiles = { "melsm_report.json", "melsm_parameters.csv", "melsm_random_effects.csv", "run_manifest.json" };
     internal static readonly string[] EstimationFiles = { "estimation_report.json", "estimation_performance.csv", "estimation_draws.csv", "run_manifest.json" };
 
+    internal static void ValidateOutputFolder(string folder)
+    {
+        try { _ = ResolvePath(folder, directory: true); }
+        catch (InvalidDataException error)
+        {
+            throw new InvalidDataException("Invalid --out folder: " + error.Message + " Choose another output folder.", error);
+        }
+    }
+
     internal static void Preflight(string folder, IEnumerable<string> outputNames, IEnumerable<string?> protectedInputs, bool overwrite, bool requireEmptyDirectory = false)
     {
         string resolvedFolder = ResolvePath(folder, directory: true);

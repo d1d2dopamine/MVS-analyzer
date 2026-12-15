@@ -56,7 +56,9 @@ The round-13 safety checkpoint reserves each command's generated filenames.
 Calibration requires `--overwrite` when any of its four generated targets already
 exists, even if `calibration_state.json` is absent. Variance, MELSM and estimation
 retain their existing nonempty-output-directory overwrite requirement. Unrelated
-files are not deleted by either rule.
+files are not deleted by either rule. Summary analysis checks whether an existing
+file or broken link blocks the `--out` path before computing. It still accepts
+existing nonempty directories and saves each run in a separate child folder.
 
 `--overwrite` permits replacement of generated outputs; it does not authorize
 replacement of the current dataset, explicit job file or imported profile by a

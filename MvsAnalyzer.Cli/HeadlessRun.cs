@@ -78,6 +78,7 @@ internal static class HeadlessRun
     {
         args.Validate(Common.Concat(new[] { "--calibration", "--project", "--description", "--force" }));
         AppSettings settings = Settings(args, out RemoteJobFile? job, out string? jobPath); string input = Input(args, job, jobPath), output = args.Require("--out");
+        OutputSafety.ValidateOutputFolder(output);
         string statePath = args.Require("--calibration"); if (Directory.Exists(statePath)) statePath = Path.Combine(statePath, StateFileName);
         CalibrationState state = CalibrationPersistence.Read(statePath);
         if (state.EnvironmentHash != BenchmarkEnvironment.Hash)

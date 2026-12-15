@@ -79,6 +79,12 @@ internal static class CliProgram
         var result = BackupRunner.RunWithOutputObserver(backups[0], args.Require("--out"), new CliProgress(), CliCancellation.Token,
             folder => CliMachineContext.BeginOutput(folder), CliMachineContext.ObserveOutput);
         CliMachineContext.RecordOutput(result.Folder);
+        if (result.ForcedCalibrationReuse)
+        {
+            const string warning = "Resumed analysis reused calibration from different input bytes. Both hashes are recorded; compatibility is not established.";
+            CliMachineContext.Diagnostic("warning", "forced_calibration_reuse", warning);
+            Console.Error.WriteLine("Warning: " + warning);
+        }
         if (result.ExitCode == 2) CliMachineContext.Diagnostic("warning", "scientific_diagnostic", "Resumed run completed with a scientific/numerical diagnostic; inspect the saved report.");
         Console.WriteLine("Resumed result saved: " + result.Folder); return result.ExitCode;
     }

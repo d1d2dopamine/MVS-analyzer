@@ -1,0 +1,37 @@
+{
+  "schema": "mvs-source-pin-revisions/v7",
+  "note": "Integrate the reviewed CSV record-width and summary output-folder checks. Stage 50 and earlier source evidence remains unchanged.",
+  "previousReviewedManifestSha256": "e015878b308c80757e165241b5bbe981fab0933d4c45457d7f5d6502c5070c2b",
+  "revisions": {
+    "Infrastructure/CsvImporter.cs": {
+      "originalSha256": "f758bdac9ec5c8c805ff38048e4c46f0e50047722b12e8cf0a64dbf1216949c5",
+      "previousSha256": "17220f541ae25c20bc7b12852f4fd974480cf5ba502afaa5f8e3697a3ea376f2",
+      "sha256": "d5227844b70968c8d6124d2daf8571b775b76021e3bf43e2cc6c2ed5e5906f47",
+      "review": {
+        "completeness": "complete-retained-chain",
+        "transitionCompleteness": "complete-reviewed-transition",
+        "reason": "Reject records wider than the CSV header rather than silently accepting a truncated decimal measurement or shifted fields.",
+        "evidence": [
+          "MvsAnalyzer.Core.Tests/ImportBoundaryChecks.cs",
+          "docs/DATA_FORMAT.md"
+        ],
+        "limitation": "Only inconsistent record widths are detected; field counts cannot identify every formatting error. No statistical-method change."
+      }
+    },
+    "MvsAnalyzer.Cli/HeadlessRun.cs": {
+      "originalSha256": "268a3de63b6f49bc80f8accdc49b3b6daf30f54b3adffbda9d723cb9ee3af4f7",
+      "previousSha256": "8b1e6faf09d559946425537a9bd2351597dd0aa2afdfb50b3d8eaf7bb38187ca",
+      "sha256": "b6fd1df5cbd4a7c41b89273291da4290f9cfdf083186c23095b0e4cd079c1fad",
+      "review": {
+        "completeness": "reviewed-current-with-historical-gap",
+        "transitionCompleteness": "complete-reviewed-transition",
+        "reason": "Check obvious output-folder obstructions before summary analysis starts.",
+        "evidence": [
+          "tools/test_cli_safety.py",
+          "docs/CLI_CONTRACT.md"
+        ],
+        "limitation": "Read-only path preflight does not certify permissions, free space, or future writes. No change to scientific methods."
+      }
+    }
+  }
+}

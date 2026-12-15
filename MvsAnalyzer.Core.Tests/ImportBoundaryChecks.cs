@@ -13,6 +13,7 @@ internal static class ImportBoundaryChecks
         ("Import owns metadata across failures and interleaved calls", ResultIsolation),
         ("Import sequence fallback counts and filtering are explicit", SequenceAndFiltering),
         ("Import profile maps columns and decimal-comma values", ProfileMapping),
+        ("Import refuses records wider than the CSV header without changing valid decimals", ExtraFields),
         ("Import preserves exact malformed and empty input errors", InvalidInputs),
         ("Import cancellation precedes file access", PreCancelled),
         ("CSV parser independently observes cancellation", ParserCancellation),
@@ -107,6 +108,30 @@ internal static class ImportBoundaryChecks
         byte[] bytes = Encoding.UTF8.GetBytes("person|cohort|amount|ordinal|outcome|scale\n\"a|quoted\"|A|1.234,50|11|duration|ms\nb|B|2,25|12|duration|ms\n");
         var result = CsvImporter.Import(Write(dir, "profile", bytes), 0, 2000, profile);
         Check(result, new[] { new Observation("a|quoted", "A", 1234.5, 11, "duration", "ms"), new Observation("b", "B", 2.25, 12, "duration", "ms") }, CleanSummary, "utf-8", true, bytes);
+    });
+
+    private static void ExtraFields() => Isolated(dir =>
+    {
+        const string header = "entity,group,value\n";
+        var malformed = new[]
+        {
+            (header + "a,A,12\nb,B,24,5\n", 2),
+            (header + "\"a\nsecond line\",A,12\n\nb,B,24,5\n", 2),
+            (header + "a,A,12,\nb,B,24\n", 1)
+        };
+        for (int i = 0; i < malformed.Length; i++)
+        {
+            var (text, record) = malformed[i];
+            string path = Write(dir, "extra" + i, Encoding.UTF8.GetBytes(text));
+            Expect<InvalidDataException>(() => CsvImporter.Import(path, 0, 100),
+                $"CSV data record {record} has 4 fields; the header has 3. Check separators and quote any field containing the separator.");
+        }
+
+        byte[] quoted = Encoding.UTF8.GetBytes(header + "a,A,\"12,5\"\nb,B,\"24,25\"\n");
+        byte[] semicolon = Encoding.UTF8.GetBytes("entity;group;value\na;A;12,5\nb;B;24,25\n");
+        var expected = new[] { new Observation("a", "A", 12.5, 1, "value", ""), new Observation("b", "B", 24.25, 1, "value", "") };
+        foreach (var (name, bytes) in new[] { ("quoted", quoted), ("semicolon", semicolon) })
+            Check(CsvImporter.Import(Write(dir, name, bytes), 0, 100), expected, CleanSummary, "utf-8", false, bytes);
     });
 
     private static void InvalidInputs() => Isolated(dir =>
