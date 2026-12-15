@@ -1,0 +1,22 @@
+{
+  "schema": "mvs-source-pin-revisions/v10",
+  "note": "One CLI job input validation update on the exact v9 chain.",
+  "previousReviewedManifestSha256": "df368b47792c0394bd1bb3ba5ee4ba1bf2f3a03270bfd995b2187c988697260c",
+  "revisions": {
+    "MvsAnalyzer.Cli/HeadlessRun.cs": {
+      "originalSha256": "268a3de63b6f49bc80f8accdc49b3b6daf30f54b3adffbda9d723cb9ee3af4f7",
+      "previousSha256": "26305abd02d46bf4de482b71d7487366891a0b74dd93cbe021911ac8314914af",
+      "sha256": "f96b3ca619a0037be62fa1f5f5e5ea61e3caba657f3cbb4bffba92b62f3e9586",
+      "review": {
+        "completeness": "reviewed-current-with-historical-gap",
+        "transitionCompleteness": "complete-reviewed-transition",
+        "reason": "Require the direct analyze command to use the job CSV and calibration configuration.",
+        "evidence": [
+          "tools/test_cli_safety.py",
+          "docs/CLI_CONTRACT.md"
+        ],
+        "limitation": "Command-line input validation only; existing reports, analysis calculations, and method versions are unchanged."
+      }
+    }
+  }
+}

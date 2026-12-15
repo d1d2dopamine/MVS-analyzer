@@ -50,6 +50,17 @@ Human mode writes progress and summaries to stdout and errors/warnings to stderr
 
 If a change intentionally modifies a command, artifact, schema or exit-code meaning, update the implementation and `validation/cli-contract-v1.json` in the same change. A statistical-method change also needs the existing method-hash and scientific regression process; changing the CLI contract alone does not authorize a numerical change.
 
+## Analysis with a job file
+
+For `analyze --job`, the CSV must match the job's dataset checksum even when
+`--in` explicitly names a different path. The saved calibration must match
+the job's settings and repetition count. A mismatch fails with exit code 1
+before an analysis report is written. `--force` permits exploratory reuse of
+calibration from other input bytes only; it does not override the job's
+settings or the identity of the CSV to analyze. Both input hashes and the
+reuse warning remain in the report. `state-check --job` always requires a
+matching calibration dataset.
+
 ## Output preflight and input preservation
 
 The round-13 safety checkpoint reserves each command's generated filenames.

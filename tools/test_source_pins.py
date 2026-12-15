@@ -132,6 +132,12 @@ class SourcePinTests(unittest.TestCase):
             record['review']['transitionCompleteness'] = 'complete-reviewed-transition'
             self.export['revisions'][name] = record
             (self.root/name).write_bytes(current)
+        job_record = copy.deepcopy(self.export['revisions'][self.round50_other])
+        current = b'cli-job-fixed'
+        job_record.update(previousSha256=job_record['sha256'], sha256=digest(current))
+        self.jobs = {'schema': 'mvs-source-pin-revisions/v10', 'note': 'Synthetic reviewed CLI job validation.',
+                     'previousReviewedManifestSha256': '', 'revisions': {self.round50_other: job_record}}
+        (self.root/self.round50_other).write_bytes(current)
         (self.root/self.round50_only).write_bytes(b'csv-header-fixed')
         (self.root/self.round42_only).write_bytes(b'round42-only-current')
         (self.root/self.prior_only).write_bytes(b'prior-only-current')
@@ -167,6 +173,26 @@ class SourcePinTests(unittest.TestCase):
         self.write('source-pin-revisions-v8.json', self.header)
         self.export['previousReviewedManifestSha256'] = digest((self.root/'validation/source-pin-revisions-v8.json').read_bytes())
         self.write('source-pin-revisions-v9.json', self.export)
+        self.jobs['previousReviewedManifestSha256'] = digest((self.root/'validation/source-pin-revisions-v9.json').read_bytes())
+        self.write('source-pin-revisions-v10.json', self.jobs)
+
+    def test_job_successor_binds_exact_export_manifest(self):
+        manifest = self.root/'validation/source-pin-revisions-v9.json'
+        manifest.write_bytes(manifest.read_bytes() + b' ')
+        with self.assertRaisesRegex(pins.SourcePinError, 'Reviewed v9 manifest bytes changed'):
+            self.resolve(self.round50_other)
+
+    def test_job_successor_cannot_change_other_pins(self):
+        self.jobs['revisions'][self.other] = self.jobs['revisions'][self.round50_other]
+        self.write_all()
+        with self.assertRaisesRegex(pins.SourcePinError, 'Unexpected CLI job review scope'):
+            self.resolve(self.other)
+
+    def test_job_successor_cannot_restore_an_old_cli(self):
+        self.jobs['revisions'][self.round50_other]['sha256'] = self.boundary['revisions'][self.round50_other]['sha256']
+        self.write_all()
+        with self.assertRaisesRegex(pins.SourcePinError, 'CLI job revision reuses historical source'):
+            self.resolve(self.round50_other)
 
     def test_export_successor_binds_exact_header_manifest(self):
         manifest = self.root/'validation/source-pin-revisions-v8.json'
@@ -1034,7 +1060,7 @@ class RepositoryPinTests(unittest.TestCase):
                           if item['review']['completeness'] == 'reviewed-current-with-historical-gap'}, gaps)
 
     def test_all_review_evidence_paths_exist(self):
-        for manifest in ('source-pin-revisions-v2.json','source-pin-revisions-v3.json','source-pin-revisions-v4.json', 'source-pin-revisions-v5.json', 'source-pin-revisions-v6.json', 'source-pin-revisions-v7.json', 'source-pin-revisions-v8.json', 'source-pin-revisions-v9.json'):
+        for manifest in ('source-pin-revisions-v2.json','source-pin-revisions-v3.json','source-pin-revisions-v4.json', 'source-pin-revisions-v5.json', 'source-pin-revisions-v6.json', 'source-pin-revisions-v7.json', 'source-pin-revisions-v8.json', 'source-pin-revisions-v9.json', 'source-pin-revisions-v10.json'):
             _,reviewed=pins._read(manifest)
             for name,record in reviewed['revisions'].items():
                 for evidence in record['review']['evidence']:
@@ -1175,8 +1201,13 @@ class RepositoryPinTests(unittest.TestCase):
         header = dict(boundary)
         for name, record in v8['revisions'].items(): header[name] = record['sha256']
         self.assertEqual({name for name in anchors if boundary[name] != header[name]}, {'Infrastructure/CsvImporter.cs'})
-        self.assertEqual({name for name in anchors if header[name] != current[name]},
+        _, v9 = pins._read('source-pin-revisions-v9.json')
+        export = dict(header)
+        for name, record in v9['revisions'].items(): export[name] = record['sha256']
+        self.assertEqual({name for name in anchors if header[name] != export[name]},
                          {'Infrastructure/OutputExporter.cs', 'MvsAnalyzer.Cli/HeadlessRun.cs'})
+        self.assertEqual({name for name in anchors if export[name] != current[name]},
+                         {'MvsAnalyzer.Cli/HeadlessRun.cs'})
 
 
 if __name__=='__main__':

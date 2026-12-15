@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased - verify analysis job inputs
+
+- Refuse to analyze a CSV or reuse settings that do not match the supplied job.
+  A report can no longer silently run with a different seed or simulation count.
+
 ## Unreleased - analysis export identity
 
 - Use the export folder's existing random suffix in the ID of each CLI analysis,

@@ -90,12 +90,16 @@ internal static class HeadlessRun
         // No silently ignored statistical overrides. Supply them when calibrating, not afterwards.
         foreach (string flag in new[] { "--seed", "--effect", "--scenario", "--alpha", "--outliers", "--missing", "--margin", "--min-measurements", "--min-value", "--max-value", "--split" })
             if (args.Has(flag)) throw new ArgumentException(flag + " is fixed by the calibration. Recalibrate to change it.");
+        if (job != null) VerifyJobCalibration(job, settings, state, args.Flag("--force"));
         CalibrationPersistence.Apply(state, settings);
         CsvImportResult imported = CsvImporter.Import(input, settings.MinValue, settings.MaxValue, Profile(settings), cancellationToken: CliCancellation.Token);
         List<Observation> observations = imported.Observations;
         CheckIndependentIds(observations, args.Flag("--allow-group-scoped-ids"));
         Console.WriteLine(imported.Summary);
-        string hash = imported.SourceSha256; bool mismatch = !hash.Equals(state.DatasetHash, StringComparison.OrdinalIgnoreCase);
+        string hash = imported.SourceSha256;
+        if (job != null && !hash.Equals(job.DatasetHash, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("The input does not match the job's dataset checksum.");
+        bool mismatch = !hash.Equals(state.DatasetHash, StringComparison.OrdinalIgnoreCase);
         if (mismatch && !args.Flag("--force")) throw new InvalidDataException("Calibration belongs to different input bytes. Recalibrate, or explicitly use --force for an exploratory comparison.");
         if (mismatch)
         {
@@ -189,9 +193,7 @@ internal static class HeadlessRun
         if (job != null)
         {
             var jobSettings = new AppSettings(); RemoteJob.Apply(job, jobSettings);
-            if (state.DatasetHash != job.DatasetHash || state.Repetitions != job.Repetitions ||
-                SettingsContract.Fingerprint(settings) != SettingsContract.Fingerprint(jobSettings))
-                throw new InvalidDataException("Calibration does not match the supplied job.");
+            VerifyJobCalibration(job, jobSettings, state, allowDifferentCalibrationInput: false);
         }
         if (args.Value("--in") is string input && OutputExporter.HashFile(input) != state.DatasetHash)
             throw new InvalidDataException("Calibration input hash mismatch.");
@@ -201,6 +203,15 @@ internal static class HeadlessRun
             throw new InvalidDataException("Calibration repetition count differs from the job.");
         if (args.Flag("--normalize") && File.ReadAllText(path) != ScientificJson.Serialize(state)) CalibrationPersistence.Write(path, state);
         Console.WriteLine("Calibration checksum, method, settings and input identity verified."); return 0;
+    }
+    private static void VerifyJobCalibration(RemoteJobFile job, AppSettings requested, CalibrationState state, bool allowDifferentCalibrationInput)
+    {
+        if (state.Repetitions != job.Repetitions)
+            throw new InvalidDataException("Calibration repetition count differs from the job. Recalibrate for this job.");
+        if (state.SettingsHash != SettingsContract.Fingerprint(requested))
+            throw new InvalidDataException("Calibration settings differ from the job. Recalibrate for this job.");
+        if (!allowDifferentCalibrationInput && !state.DatasetHash.Equals(job.DatasetHash, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Calibration dataset differs from the job. Recalibrate for this job.");
     }
     public static int ShowVersions() { Console.WriteLine("MVS Analyzer " + ReleaseInfo.Version + " | engine " + AnalysisEngine.EngineVersion + " | formula " + OutputExporter.FormulaVersion); Console.WriteLine("Formula SHA256: " + OutputExporter.FormulaHash); Console.WriteLine("UI/Colab revision: ui-colab-3"); return 0; }
     public static int ShowEnvironment() { ShowVersions(); Console.WriteLine(BenchmarkEnvironment.Describe()); Console.WriteLine("Replay scope: " + BenchmarkEnvironment.Scope); Console.WriteLine("Environment fingerprint: " + BenchmarkEnvironment.Hash); return 0; }

@@ -391,7 +391,7 @@ def _contract():
         _path(path)
     _require(len(set(review['evidence'])) == len(review['evidence']), 'Duplicate CSV header review evidence')
     expected[name] = revision['sha256']
-    _, export = _read('source-pin-revisions-v9.json')
+    export_raw, export = _read('source-pin-revisions-v9.json')
     _require(set(export) == {'schema', 'note', 'previousReviewedManifestSha256', 'revisions'}
              and export['schema'] == 'mvs-source-pin-revisions/v9'
              and type(export['note']) is str and bool(export['note'].strip()),
@@ -426,6 +426,40 @@ def _contract():
             _path(path)
         _require(len(set(review['evidence'])) == len(review['evidence']), 'Duplicate analysis export review evidence')
         expected[name] = revision['sha256']
+    _, jobs = _read('source-pin-revisions-v10.json')
+    _require(set(jobs) == {'schema', 'note', 'previousReviewedManifestSha256', 'revisions'}
+             and jobs['schema'] == 'mvs-source-pin-revisions/v10'
+             and type(jobs['note']) is str and bool(jobs['note'].strip()),
+             'Unsupported CLI job review manifest')
+    _require(jobs['previousReviewedManifestSha256'] == hashlib.sha256(export_raw).hexdigest(),
+             'Reviewed v9 manifest bytes changed')
+    name = 'MvsAnalyzer.Cli/HeadlessRun.cs'
+    _require(type(jobs['revisions']) is dict and set(jobs['revisions']) == {name},
+             'Unexpected CLI job review scope')
+    revision = jobs['revisions'][name]
+    _require(type(revision) is dict and set(revision) == {'originalSha256', 'previousSha256', 'sha256', 'review'},
+             'Unexpected CLI job entry')
+    _require(revision['originalSha256'] == anchors[name] and revision['previousSha256'] == expected[name],
+             'Broken CLI job revision chain')
+    _hash(revision['sha256'], name + ' current')
+    historical = {anchors[name], expected[name]}
+    if name in old:
+        historical.add(old[name]['sha256'])
+    for layer in (revisions, updates, round38_updates, round42_updates, round50_updates, boundary_updates, export_updates):
+        if name in layer:
+            historical.add(layer[name]['sha256'])
+    _require(revision['sha256'] not in historical, 'CLI job revision reuses historical source')
+    review = revision['review']
+    _require(type(review) is dict and set(review) == {'completeness', 'transitionCompleteness', 'reason', 'evidence', 'limitation'}
+             and review['completeness'] == export_updates[name]['review']['completeness']
+             and review['transitionCompleteness'] == 'complete-reviewed-transition'
+             and all(type(review[key]) is str and bool(review[key].strip()) for key in ('reason', 'limitation'))
+             and type(review['evidence']) is list and bool(review['evidence']),
+             'Incomplete CLI job review')
+    for path in review['evidence']:
+        _path(path)
+    _require(len(set(review['evidence'])) == len(review['evidence']), 'Duplicate CLI job review evidence')
+    expected[name] = revision['sha256']
     return anchors, expected
 
 

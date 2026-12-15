@@ -296,6 +296,41 @@ def successful_calibration(h):
     h.baseline = output
 
 
+def analysis_checks_job_identity(h, variant, force=False):
+    root = h.case(f"analyze-job-{variant}-{force}")
+    changed = root / "changed.csv"
+    # Change the byte identity without changing scientific values.
+    changed.write_bytes(h.data + b"\n")
+    job = h.job()
+    input_file = h.valid
+    if variant == "seed":
+        job["Seed"] += 1
+    elif variant == "repetitions":
+        job["Repetitions"] += 500
+    elif variant in ("wrong-input", "reused-calibration"):
+        job.update(Dataset=changed.name, DatasetHash=sha(changed.read_bytes()))
+        if variant == "reused-calibration":
+            input_file = changed
+    jobfile = root / "job.json"
+    write_json(jobfile, job)
+    output = root / "results"
+    args = ["analyze", "--job", jobfile, "--in", input_file, "--calibration",
+            h.baseline, "--out", output, "--json", "--quiet"]
+    if force:
+        args.append("--force")
+    expected = 0 if variant == "matching" or (variant == "reused-calibration" and force) else 1
+    result = h.invoke(root.name, args, expected=expected,
+                      error_type="InvalidDataException" if expected else None)
+    if expected:
+        h.check(not output.exists(), "A rejected job created results")
+    else:
+        manifest = strict_json((Path(result["outputDirectory"]) / "run_manifest.json").read_text(encoding="utf-8"))
+        h.check(manifest["inputData"]["sha256"] == job["DatasetHash"], "Analysis output did not describe the job's CSV")
+        h.check(manifest["calibrationInput"] == {"sha256": h.require_state()["DatasetHash"],
+                                                  "forcedReuse": variant == "reused-calibration"},
+                "Analysis output did not describe actual calibration reuse")
+
+
 def resumed_force_keeps_calibration_identity(h):
     original = h.require_state()
     root = h.case("resume-forced-calibration")
@@ -759,6 +794,13 @@ def suite(h):
         tests.addTest(unittest.FunctionTestCase(execute_case, description=name))
 
     add("Separate input calibration, native state-check and artifact hashes", successful_calibration)
+    for variant, force in (
+        ("matching", False), ("seed", False), ("seed", True), ("repetitions", True),
+        ("wrong-input", False), ("wrong-input", True),
+        ("reused-calibration", False), ("reused-calibration", True),
+    ):
+        add(f"Analyze validates job identity: {variant}, force={force}",
+            analysis_checks_job_identity, variant, force)
     add("Resume preserves forced calibration identity and warnings", resumed_force_keeps_calibration_identity)
     add("Analysis rejects a blocked output directory before computing", analyze_output_folder_preflight)
     add("CLI accepts global flags before a command", leading_global_options)
