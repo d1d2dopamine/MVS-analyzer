@@ -147,7 +147,7 @@ class Harness:
         (path / "unrelated.bin").write_bytes(b"unrelated synthetic bytes\x00\xff\n")
         return path
 
-    def invoke(self, name, arguments, *, machine=True, expected=1, error_type=None):
+    def invoke(self, name, arguments, *, machine=True, expected=1, error_type=None, expected_command=None):
         self.calls += 1
         args = [str(value) for value in arguments]
         record = {"name": name, "args": args}
@@ -177,7 +177,7 @@ class Harness:
         self.check(payload.get("exitCode") == expected, f"{name}: JSON/process exit disagreement")
         self.check(payload.get("status") == {0: "completed", 1: "error", 2: "diagnostic"}[expected],
                    f"{name}: wrong status")
-        command = args[0].lower() if args and not args[0].startswith("-") else ""
+        command = expected_command if expected_command is not None else (args[0].lower() if args and not args[0].startswith("-") else "")
         self.check(payload.get("command") == command, f"{name}: wrong command identity")
         if expected == 1:
             error = payload.get("error")
@@ -373,6 +373,35 @@ def analyze_output_folder_preflight(h):
                 "Analysis must keep existing files and use a separate results directory")
     finally:
         h.env = previous_env
+
+
+def leading_global_options(h):
+    original = h.require_state()
+    root = h.case("leading-global-options")
+    cal = root / "calibration"
+    args = ["calibrate", "--in", h.valid, "--out", cal, "--repetitions", 100, "--seed", 71]
+    h.invoke("leading-global-calibrate", ["--json", "--quiet", *args], expected=0, expected_command="calibrate")
+    state = strict_json((cal / "calibration_state.json").read_text(encoding="utf-8"))
+    h.check((state["DatasetHash"], state["SettingsHash"]) == (original["DatasetHash"], original["SettingsHash"]),
+            "Moving global flags changed input or settings")
+    for filename in OUTPUTS["calibrate"][:-1]:
+        h.check((cal / filename).read_bytes() == (h.baseline / filename).read_bytes(),
+                f"Moving global flags changed calibrated values in {filename}")
+
+    command = ["analyse", "--in", h.valid, "--calibration", cal, "--out", root / "analysis", "--quiet"]
+    payload = h.invoke("leading-global-analyze", ["--JSON=true", *command], expected=0, expected_command="analyse")
+    h.check((Path(payload["outputDirectory"]) / "results.csv").is_file(), "Leading JSON flag blocked analysis output")
+    h.invoke("leading-global-version", ["--quiet=false", "--json", "version"], expected=0, expected_command="version")
+    human = h.invoke("leading-json-false-version", ["--json=false", "version"], expected=0, machine=False)
+    h.check(human.stdout.startswith("MVS Analyzer"), "Leading --json=false did not preserve human version output")
+    bad = h.invoke("leading-json-invalid", ["--json=bad", "version"], expected_command="version", error_type="ArgumentException")
+    h.check("--json is a boolean flag" in bad["error"]["message"], "Malformed leading flag lost the normal validation error")
+
+    blocked = root / "duplicate"
+    dup = h.invoke("leading-trailing-duplicate-json", ["--json", "calibrate", "--in", h.valid,
+                   "--out", blocked, "--json=false"], expected_command="calibrate", error_type="ArgumentException")
+    h.check("Duplicate option: --json" in dup["error"]["message"] and not blocked.exists(),
+            "Moving flags hid a duplicate or created output before rejecting it")
 
 
 def successful_overwrite(h):
@@ -649,6 +678,7 @@ def suite(h):
     add("Separate input calibration, native state-check and artifact hashes", successful_calibration)
     add("Resume preserves forced calibration identity and warnings", resumed_force_keeps_calibration_identity)
     add("Analysis rejects a blocked output directory before computing", analyze_output_folder_preflight)
+    add("CLI accepts global flags before a command", leading_global_options)
     add("Explicit legitimate overwrite and preserved unrelated file", successful_overwrite)
     for command in ("calibrate", "variance", "melsm"):
         for filename in OUTPUTS[command]:

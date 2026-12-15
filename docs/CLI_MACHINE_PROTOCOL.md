@@ -1,6 +1,8 @@
 # CLI machine protocol
 
 MVS CLI commands accept the additive global option `--json`. In this mode **stdout contains exactly one JSON object** using schema `mvs-cli-result/v1`. Human progress and warnings are written to stderr; `--quiet` suppresses progress.
+Both options may appear before or after a command (for example,
+`mvs --json --quiet version` and `mvs version --json --quiet` are equivalent).
 
 The process exit code remains authoritative and is repeated in `exitCode`:
 

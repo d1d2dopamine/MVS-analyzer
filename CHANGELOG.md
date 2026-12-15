@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased - CLI invocation
+
+- Accept `--json` and `--quiet` before the command as well as after it. The CLI
+  no longer rejects a valid invocation such as `mvs --json --quiet calibrate ...`.
+
 ## Unreleased - independent validation tools round 1
 
 - Made score reproduction version-aware: current exports use the verified manifest formula identity, alpha and fixed family size; mismatched parameters and CSV checksums fail explicitly.

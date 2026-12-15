@@ -9,6 +9,7 @@ internal static class CliProgram
     {
         try { Console.OutputEncoding = Encoding.UTF8; } catch (IOException) { }
         Console.CancelKeyPress += (_, e) => { e.Cancel = true; CliCancellation.Source.Cancel(); };
+        arguments = CommandFirst(arguments);
         var args = new CliArguments(arguments);
         bool machineErrors = args.FlagRequested("--json");
         bool machine = false;
@@ -60,6 +61,27 @@ internal static class CliProgram
         {
             if (machine || machineErrors) Console.SetOut(originalOut);
         }
+    }
+
+    private static string[] CommandFirst(string[] arguments)
+    {
+        int command = 0;
+        while (command < arguments.Length)
+        {
+            string flag = arguments[command].Split('=', 2)[0];
+            if (!flag.Equals("--json", StringComparison.OrdinalIgnoreCase) &&
+                !flag.Equals("--quiet", StringComparison.OrdinalIgnoreCase)) break;
+            command++;
+        }
+        if (command == 0 || command == arguments.Length || arguments[command].StartsWith("-", StringComparison.Ordinal))
+            return arguments;
+
+        // Keep the relative order and spelling of every flag for the existing validation.
+        string[] ordered = new string[arguments.Length];
+        ordered[0] = arguments[command];
+        Array.Copy(arguments, 0, ordered, 1, command);
+        Array.Copy(arguments, command + 1, ordered, command + 1, arguments.Length - command - 1);
+        return ordered;
     }
 
     private static int RunBenchmark(string[] arguments)
@@ -136,7 +158,7 @@ Benchmark and diagnostics:
 
 Exit codes: 0 completed, 1 input/runtime error or cancellation, 2 a numerical diagnostic
 or benchmark threshold was not satisfied (inspect the saved report).
-Global automation options: --json emits one versioned JSON object on stdout; --quiet suppresses progress.
+Global automation options (before or after the command): --json emits one versioned JSON object on stdout; --quiet suppresses progress.
 No figures are rendered on Linux. Ctrl+C cancels cooperative calculations.
 MELSM and variance components are model-based; review assumptions and diagnostics.");
     }
