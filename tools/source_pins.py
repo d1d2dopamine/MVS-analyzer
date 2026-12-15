@@ -426,7 +426,7 @@ def _contract():
             _path(path)
         _require(len(set(review['evidence'])) == len(review['evidence']), 'Duplicate analysis export review evidence')
         expected[name] = revision['sha256']
-    _, jobs = _read('source-pin-revisions-v10.json')
+    jobs_raw, jobs = _read('source-pin-revisions-v10.json')
     _require(set(jobs) == {'schema', 'note', 'previousReviewedManifestSha256', 'revisions'}
              and jobs['schema'] == 'mvs-source-pin-revisions/v10'
              and type(jobs['note']) is str and bool(jobs['note'].strip()),
@@ -460,6 +460,41 @@ def _contract():
         _path(path)
     _require(len(set(review['evidence'])) == len(review['evidence']), 'Duplicate CLI job review evidence')
     expected[name] = revision['sha256']
+    _, units = _read('source-pin-revisions-v11.json')
+    _require(set(units) == {'schema', 'note', 'previousReviewedManifestSha256', 'revisions'}
+             and units['schema'] == 'mvs-source-pin-revisions/v11'
+             and type(units['note']) is str and bool(units['note'].strip()),
+             'Unsupported unit validation review manifest')
+    _require(units['previousReviewedManifestSha256'] == hashlib.sha256(jobs_raw).hexdigest(),
+             'Reviewed v10 manifest bytes changed')
+    scope = {'Core/AnalysisEngine.cs', 'Core/MelsmAnalysis.cs'}
+    _require(type(units['revisions']) is dict and set(units['revisions']) == scope,
+             'Unexpected unit validation review scope')
+    for name, revision in units['revisions'].items():
+        _require(type(revision) is dict and set(revision) == {'originalSha256', 'previousSha256', 'sha256', 'review'},
+                 'Unexpected unit validation revision entry: ' + name)
+        _require(revision['originalSha256'] == anchors[name] and revision['previousSha256'] == expected[name],
+                 'Broken unit validation revision chain: ' + name)
+        _hash(revision['sha256'], name + ' current')
+        historical = {anchors[name], expected[name]}
+        if name in old:
+            historical.add(old[name]['sha256'])
+        for layer in (revisions, updates, round38_updates, round42_updates, round50_updates, boundary_updates, export_updates, jobs['revisions']):
+            if name in layer:
+                historical.add(layer[name]['sha256'])
+        _require(revision['sha256'] not in historical, 'Unit validation revision reuses historical source: ' + name)
+        review = revision['review']
+        _require(type(review) is dict and set(review) == {'completeness', 'transitionCompleteness', 'reason', 'evidence', 'limitation'}
+                 and review['completeness'] == revisions[name]['review']['completeness']
+                 and review['transitionCompleteness'] == 'complete-reviewed-transition'
+                 and all(type(review[key]) is str and bool(review[key].strip()) for key in ('reason', 'limitation'))
+                 and type(review['evidence']) is list and bool(review['evidence']),
+                 'Incomplete unit validation review: ' + name)
+        for path in review['evidence']:
+            _path(path)
+        _require(len(set(review['evidence'])) == len(review['evidence']),
+                 'Duplicate unit validation review evidence: ' + name)
+        expected[name] = revision['sha256']
     return anchors, expected
 
 

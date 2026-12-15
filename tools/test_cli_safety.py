@@ -296,6 +296,34 @@ def successful_calibration(h):
     h.baseline = output
 
 
+def incompatible_unit_symbols(h, command):
+    root = h.case(f"unit-symbols-{command}")
+    source = root / "synthetic.csv"
+    reader = csv.DictReader(io.StringIO(h.data.decode("utf-8")))
+    with source.open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=reader.fieldnames)
+        writer.writeheader()
+        for row in reader:
+            row["unit"] = "mW" if row["group"] == "A" else "MW"
+            writer.writerow(row)
+    data_before = source.read_bytes()
+    output = root / "results"
+    args = [command, "--in", source, "--out", output, "--json", "--quiet"]
+    if command == "calibrate":
+        args += ["--repetitions", 100]
+    elif command == "analyze":
+        args += ["--calibration", h.baseline, "--force"]
+    elif command == "variance":
+        # The unit check must run before expensive bootstrap work.
+        args += ["--bootstrap=" + FUSE]
+    elif command == "melsm":
+        args += ["--quadrature", 7, "--max-iterations", 100, "--no-random-scale"]
+    result = h.invoke(root.name, args, error_type="InvalidDataException")
+    h.check("units" in result["error"]["message"], "The run failed for a reason other than mixed units")
+    h.check(not output.exists() or not list(output.iterdir()), "Rejected measurements produced artifacts")
+    h.check(source.read_bytes() == data_before, "The run changed the input bytes")
+
+
 def analysis_checks_job_identity(h, variant, force=False):
     root = h.case(f"analyze-job-{variant}-{force}")
     changed = root / "changed.csv"
@@ -801,6 +829,8 @@ def suite(h):
     ):
         add(f"Analyze validates job identity: {variant}, force={force}",
             analysis_checks_job_identity, variant, force)
+    for command in ("calibrate", "analyze", "variance", "melsm"):
+        add(f"{command} rejects SI symbols with different case", incompatible_unit_symbols, command)
     add("Resume preserves forced calibration identity and warnings", resumed_force_keeps_calibration_identity)
     add("Analysis rejects a blocked output directory before computing", analyze_output_folder_preflight)
     add("CLI accepts global flags before a command", leading_global_options)

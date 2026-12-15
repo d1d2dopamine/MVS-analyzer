@@ -1,0 +1,37 @@
+{
+  "schema": "mvs-source-pin-revisions/v11",
+  "note": "Two validation-only case-sensitive unit comparisons.",
+  "previousReviewedManifestSha256": "7b9849b60eaf45115cced8ba59e828f573256f9101ea6941acb1b9a3e6252bb8",
+  "revisions": {
+    "Core/AnalysisEngine.cs": {
+      "originalSha256": "6d20f4e5a752f1c78d16120a4ce7d2c84885758fa32139a9138508345499f25f",
+      "previousSha256": "bc4caa7600034781861784cedaf64cc19d22ecc5eb26841ada291c0c6d66bd05",
+      "sha256": "ca2e2302cf91e1d84262d03ed95600e29a99d8999ad688cf942091b092715ab8",
+      "review": {
+        "completeness": "complete-retained-chain",
+        "reason": "Compare nonempty unit symbols using ordinal case-sensitive identity after trimming.",
+        "evidence": [
+          "tools/test_cli_safety.py",
+          "docs/DATA_FORMAT.md"
+        ],
+        "limitation": "Rejects incompatible labels before computation; no unit conversion or statistical formula changes.",
+        "transitionCompleteness": "complete-reviewed-transition"
+      }
+    },
+    "Core/MelsmAnalysis.cs": {
+      "originalSha256": "c2b69e612209548c17c23befcde4d576d788b11d44fe4d5647c5cc6adab79ede",
+      "previousSha256": "8c91dae214ecef845e12141f2fa5be8fb8712952d155c72335a1bb050eb66e10",
+      "sha256": "ab89ad79ad2838d93427b820bf20ec9c4fceca17ffdc4c0e9d6672760b4a0880",
+      "review": {
+        "completeness": "complete-retained-chain",
+        "reason": "Compare nonempty unit symbols using ordinal case-sensitive identity after trimming.",
+        "evidence": [
+          "tools/test_cli_safety.py",
+          "docs/DATA_FORMAT.md"
+        ],
+        "limitation": "Rejects incompatible labels before computation; no unit conversion or statistical formula changes.",
+        "transitionCompleteness": "complete-reviewed-transition"
+      }
+    }
+  }
+}

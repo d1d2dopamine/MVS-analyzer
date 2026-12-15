@@ -138,6 +138,23 @@ class SourcePinTests(unittest.TestCase):
         self.jobs = {'schema': 'mvs-source-pin-revisions/v10', 'note': 'Synthetic reviewed CLI job validation.',
                      'previousReviewedManifestSha256': '', 'revisions': {self.round50_other: job_record}}
         (self.root/self.round50_other).write_bytes(current)
+        self.unit_names = ('Core/AnalysisEngine.cs', 'Core/MelsmAnalysis.cs')
+        self.units = {'schema': 'mvs-source-pin-revisions/v11', 'note': 'Synthetic reviewed unit validation.',
+                      'previousReviewedManifestSha256': '', 'revisions': {}}
+        for name in self.unit_names:
+            original = digest(('original:' + name).encode())
+            self.original['sha256'][name] = original
+            record = copy.deepcopy(self.reviewed['revisions'][self.v2_only])
+            record.update(originalSha256=original, previousSha256=original,
+                          sha256=digest(('reviewed:' + name).encode()))
+            self.reviewed['revisions'][name] = record
+            record = copy.deepcopy(record)
+            current = ('units-fixed:' + name).encode()
+            record.update(previousSha256=record['sha256'], sha256=digest(current))
+            record['review'].pop('stages')
+            record['review']['transitionCompleteness'] = 'complete-reviewed-transition'
+            self.units['revisions'][name] = record
+            (self.root/name).write_bytes(current)
         (self.root/self.round50_only).write_bytes(b'csv-header-fixed')
         (self.root/self.round42_only).write_bytes(b'round42-only-current')
         (self.root/self.prior_only).write_bytes(b'prior-only-current')
@@ -175,6 +192,27 @@ class SourcePinTests(unittest.TestCase):
         self.write('source-pin-revisions-v9.json', self.export)
         self.jobs['previousReviewedManifestSha256'] = digest((self.root/'validation/source-pin-revisions-v9.json').read_bytes())
         self.write('source-pin-revisions-v10.json', self.jobs)
+        self.units['previousReviewedManifestSha256'] = digest((self.root/'validation/source-pin-revisions-v10.json').read_bytes())
+        self.write('source-pin-revisions-v11.json', self.units)
+
+    def test_unit_successor_binds_exact_job_manifest(self):
+        manifest = self.root/'validation/source-pin-revisions-v10.json'
+        manifest.write_bytes(manifest.read_bytes() + b' ')
+        with self.assertRaisesRegex(pins.SourcePinError, 'Reviewed v10 manifest bytes changed'):
+            self.resolve(self.unit_names[0])
+
+    def test_unit_successor_cannot_change_other_pins(self):
+        self.units['revisions'][self.other] = self.units['revisions'][self.unit_names[0]]
+        self.write_all()
+        with self.assertRaisesRegex(pins.SourcePinError, 'Unexpected unit validation review scope'):
+            self.resolve(self.other)
+
+    def test_unit_successor_cannot_restore_an_old_check(self):
+        name = self.unit_names[0]
+        self.units['revisions'][name]['sha256'] = self.reviewed['revisions'][name]['sha256']
+        self.write_all()
+        with self.assertRaisesRegex(pins.SourcePinError, 'Unit validation revision reuses historical source'):
+            self.resolve(name)
 
     def test_job_successor_binds_exact_export_manifest(self):
         manifest = self.root/'validation/source-pin-revisions-v9.json'
@@ -1060,7 +1098,7 @@ class RepositoryPinTests(unittest.TestCase):
                           if item['review']['completeness'] == 'reviewed-current-with-historical-gap'}, gaps)
 
     def test_all_review_evidence_paths_exist(self):
-        for manifest in ('source-pin-revisions-v2.json','source-pin-revisions-v3.json','source-pin-revisions-v4.json', 'source-pin-revisions-v5.json', 'source-pin-revisions-v6.json', 'source-pin-revisions-v7.json', 'source-pin-revisions-v8.json', 'source-pin-revisions-v9.json', 'source-pin-revisions-v10.json'):
+        for manifest in ('source-pin-revisions-v2.json','source-pin-revisions-v3.json','source-pin-revisions-v4.json', 'source-pin-revisions-v5.json', 'source-pin-revisions-v6.json', 'source-pin-revisions-v7.json', 'source-pin-revisions-v8.json', 'source-pin-revisions-v9.json', 'source-pin-revisions-v10.json', 'source-pin-revisions-v11.json'):
             _,reviewed=pins._read(manifest)
             for name,record in reviewed['revisions'].items():
                 for evidence in record['review']['evidence']:
@@ -1206,8 +1244,13 @@ class RepositoryPinTests(unittest.TestCase):
         for name, record in v9['revisions'].items(): export[name] = record['sha256']
         self.assertEqual({name for name in anchors if header[name] != export[name]},
                          {'Infrastructure/OutputExporter.cs', 'MvsAnalyzer.Cli/HeadlessRun.cs'})
-        self.assertEqual({name for name in anchors if export[name] != current[name]},
+        _, v10 = pins._read('source-pin-revisions-v10.json')
+        jobs = dict(export)
+        for name, record in v10['revisions'].items(): jobs[name] = record['sha256']
+        self.assertEqual({name for name in anchors if export[name] != jobs[name]},
                          {'MvsAnalyzer.Cli/HeadlessRun.cs'})
+        self.assertEqual({name for name in anchors if jobs[name] != current[name]},
+                         {'Core/AnalysisEngine.cs', 'Core/MelsmAnalysis.cs'})
 
 
 if __name__=='__main__':

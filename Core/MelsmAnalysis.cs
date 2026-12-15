@@ -32,7 +32,7 @@ internal static class MelsmAnalysis
             throw new ArgumentException("Use 7–31 quadrature points and at least 100 optimization iterations.");
         if (observations.Count == 0 || observations.Any(o => !double.IsFinite(o.Value))) throw new InvalidDataException("MELSM requires finite observations.");
         if (observations.Select(o => o.Variable).Distinct(StringComparer.OrdinalIgnoreCase).Count() != 1 ||
-            observations.Where(o => !string.IsNullOrWhiteSpace(o.Unit)).Select(o => o.Unit).Distinct(StringComparer.OrdinalIgnoreCase).Count() > 1)
+            observations.Where(o => !string.IsNullOrWhiteSpace(o.Unit)).Select(o => o.Unit.Trim()).Distinct(StringComparer.Ordinal).Count() > 1)
             throw new InvalidDataException("MELSM requires one outcome in consistent units.");
         string[] groups = observations.Select(o => o.Group).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         if (groups.Length > 10) throw new InvalidDataException("This MELSM implementation supports at most ten conditions.");

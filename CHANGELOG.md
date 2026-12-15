@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased - distinguish measurement units
+
+- Reject datasets that mix unit symbols with different case, such as mW and MW.
+  Convert the measurements to one unit before running an analysis.
+
 ## Unreleased - verify analysis job inputs
 
 - Refuse to analyze a CSV or reuse settings that do not match the supplied job.

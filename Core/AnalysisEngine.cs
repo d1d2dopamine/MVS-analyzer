@@ -21,7 +21,7 @@ internal static class AnalysisEngine
             throw new InvalidDataException("Entity/group identifiers are empty or contain a reserved control character.");
         if (observations.Select(x => x.Variable).Distinct(StringComparer.OrdinalIgnoreCase).Count() > 1)
             throw new InvalidDataException("Use one outcome variable per run.");
-        if (observations.Where(x => !string.IsNullOrWhiteSpace(x.Unit)).Select(x => x.Unit).Distinct(StringComparer.OrdinalIgnoreCase).Count() > 1)
+        if (observations.Where(x => !string.IsNullOrWhiteSpace(x.Unit)).Select(x => x.Unit.Trim()).Distinct(StringComparer.Ordinal).Count() > 1)
             throw new InvalidDataException("Mixed units cannot be analysed together. Convert them explicitly before import.");
         string[] groups = observations.Select(x => x.Group).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         if (groups.Length < 2 || groups.Length > 10) throw new InvalidDataException("Use 2–10 independent groups. For within-entity conditions use the MELSM command.");
