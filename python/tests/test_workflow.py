@@ -92,6 +92,19 @@ class WorkflowTests(unittest.TestCase):
         self.assertTrue(result["data"]["localBindingVerified"], result)
         self.assertEqual(result["data"]["priorExposure"], "unknown")
 
+    def test_amendment_depth_limit_includes_new_record(self):
+        self.register()
+        for index in range(2, 65):
+            record = self.register(protocol_id=f"p{index}", parent_protocol_id=f"p{index - 1}")
+            self.assertEqual(record["execution"]["status"], "completed", record)
+        self.assertEqual(self.service.dispatch("get_protocol", {"protocol_id": "p64"}), record)
+
+        calls = len(self.service.calls)
+        self.assert_error(self.register(protocol_id="p65", parent_protocol_id="p64"), "invalid_protocol")
+        self.assertEqual(len(self.service.calls), calls)
+        self.assertFalse((self.root / "work/protocols/p65.json").exists())
+        self.assertEqual(self.service.dispatch("get_protocol", {"protocol_id": "p64"}), record)
+
     def test_native_state_check_uses_correct_flags(self):
         self.register()
         args = next(a for a in self.service.calls if a[0] == "state-check")

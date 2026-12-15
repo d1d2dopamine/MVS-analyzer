@@ -443,7 +443,8 @@ class WorkflowService:
         parent = None
         if "parent_protocol_id" in params:
             if params["parent_protocol_id"] == ident: raise WorkflowError("invalid_parent", "Protocol cannot amend itself.")
-            old = self._record(params["parent_protocol_id"])
+            # Reading this amendment will count the child before visiting its parent.
+            old = self._record(params["parent_protocol_id"], seen=(ident,))
             parent = {"protocolId": params["parent_protocol_id"], "sha256": old["sha256"]}
         with self._compute():
             folder, hashes, state = self._stage(params)
